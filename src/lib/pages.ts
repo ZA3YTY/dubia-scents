@@ -1,4 +1,4 @@
-import pagesData from "../data/pages.json";
+import pagesData from '../../data/pages.json';
 
 export type ContentPage = { handle: string; title: string; body: string; kind: "page" | "policy" };
 
