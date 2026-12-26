@@ -37,7 +37,7 @@ async function seed() {
   const [existing] = await db.select({ value: count() }).from(collections);
   if (Number(existing?.value ?? 0) > 0) return;
 
-  const file = await readFile(path.join(process.cwd(), "data", "catalog.json"), "utf8");
+  const file = await readFile(path.join(process.cwd(),"static-src", "data", "catalog.json"), "utf8");
   const catalog = JSON.parse(file) as { products: CatalogProduct[]; collections: CatalogCollection[] };
 
   await db.transaction(async (tx) => {
