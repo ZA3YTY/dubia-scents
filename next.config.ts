@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "**" },
     ],
   },
+  outputFileTracingIncludes: { "/**": ["./static-src/data/catalog.json"] },
 };
 
 export default nextConfig;
