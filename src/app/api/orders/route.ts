@@ -4,12 +4,13 @@ import { db } from "@/db";
 import { orderItems, orders, products } from "@/db/schema";
 import { ensureSeed } from "@/db/seed";
 import { getOrder } from "@/db/queries";
+import { rows } from "@/db/extra";
 
 export const dynamic = "force-dynamic";
 
 type IncomingItem = { productId?: number; quantity?: number; size?: string };
 type IncomingOrder = {
-  customerName?: string; email?: string; phone?: string; address?: string; city?: string; notes?: string;
+  customerName?: string; email?: string; phone?: string; address?: string; city?: string; notes?: string; couponCode?: string;
   items?: IncomingItem[];
 };
 
@@ -28,16 +29,13 @@ export async function POST(request: NextRequest) {
     if (!Array.isArray(body.items) || body.items.length === 0 || body.items.length > 30) {
       return NextResponse.json({ message: "السلة فارغة أو تحتوي بيانات غير صالحة" }, { status: 400 });
     }
-    const requested = body.items.map((item) => ({
-      productId: Number(item.productId), quantity: Number(item.quantity),
-    }));
+    const requested = body.items.map((item) => ({ productId: Number(item.productId), quantity: Number(item.quantity) }));
     if (requested.some((item) => !Number.isInteger(item.productId) || !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10)) {
       return NextResponse.json({ message: "بيانات الكميات غير صالحة" }, { status: 400 });
     }
     const ids = Array.from(new Set(requested.map((item) => item.productId)));
     const available = await db.select().from(products).where(inArray(products.id, ids));
     if (available.length !== ids.length) return NextResponse.json({ message: "أحد المنتجات لم يعد متاحًا" }, { status: 409 });
-
     const detailed = requested.map((item) => {
       const product = available.find((entry) => entry.id === item.productId)!;
       return { ...item, size: product.size, product, price: product.price };
@@ -46,10 +44,23 @@ export async function POST(request: NextRequest) {
     if (insufficient) return NextResponse.json({ message: `الكمية المتاحة من ${insufficient.product.name} أقل من المطلوبة` }, { status: 409 });
     const subtotal = detailed.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const shipping = subtotal >= 1500 ? 0 : 60;
-    const total = subtotal + shipping;
+
+    let discount = 0;
+    const couponCode = (body.couponCode || "").trim().toUpperCase();
+    if (couponCode) {
+      const found = await rows(sql`SELECT * FROM coupons WHERE UPPER(code) = ${couponCode} LIMIT 1`);
+      const coupon: any = found[0];
+      if (!coupon || coupon.active === false) return NextResponse.json({ message: "كود الخصم غير صحيح" }, { status: 400 });
+      if (subtotal < (Number(coupon.min_total) || 0)) return NextResponse.json({ message: `الكود يعمل لطلبات من ${coupon.min_total} ج.م` }, { status: 400 });
+      discount = coupon.type === "percent"
+        ? Math.round(subtotal * Math.min(Number(coupon.value) || 0, 100) / 100)
+        : Math.min(Number(coupon.value) || 0, subtotal);
+    }
+    const total = Math.max(subtotal - discount, 0) + shipping;
+    const notes = [body.notes?.trim(), couponCode ? `كود خصم: ${couponCode} (-${discount} ج.م)` : ""].filter(Boolean).join(" · ") || null;
 
     const orderId = await db.transaction(async (tx) => {
-      const created = await tx.insert(orders).values({ customerName, email, phone, address, city, notes: body.notes?.trim() || null, subtotal, shipping, total }).returning({ id: orders.id });
+      const created = await tx.insert(orders).values({ customerName, email, phone, address, city, notes, subtotal, shipping, total }).returning({ id: orders.id });
       const id = created[0].id;
       await tx.insert(orderItems).values(detailed.map((item) => ({ orderId: id, productId: item.productId, productName: item.product.name, price: item.price, quantity: item.quantity, size: item.size })));
       for (const item of detailed) {
@@ -58,7 +69,7 @@ export async function POST(request: NextRequest) {
       return id;
     });
     return NextResponse.json({
-      orderId, subtotal, shipping, total, message: "تم استلام طلبك بنجاح",
+      orderId, subtotal, discount, shipping, total, message: "تم استلام طلبك بنجاح",
       items: detailed.map((item) => ({ productName: item.product.name, size: item.size, quantity: item.quantity, price: item.price })),
     }, { status: 201 });
   } catch (error) {
