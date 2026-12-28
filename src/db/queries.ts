@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, ilike, inArray, lte, or, sql, sum, type SQL 
 import { db } from "@/db";
 import { collectionProducts, collections, orderItems, orders, products } from "@/db/schema";
 import { ensureSeed } from "@/db/seed";
+import { ensureExtra } from "@/db/extra";
 
 export type ProductFilters = {
   q?: string;
@@ -16,6 +17,7 @@ export type ProductFilters = {
   ids?: number[];
   page?: number;
   pageSize?: number;
+  includeHidden?: boolean;
 };
 
 const discountExpr = sql`coalesce(${products.compareAt} - ${products.price}, 0)::float / greatest(coalesce(${products.compareAt}, ${products.price}), 1)`;
@@ -24,6 +26,7 @@ const collectionPosition = (handle: string) => sql`(select cp.position from ${co
 
 function buildConditions(filters: ProductFilters) {
   const conditions: SQL[] = [];
+  if (!filters.includeHidden) conditions.push(eq(products.active, true));
   if (filters.q) {
     const term = `%${filters.q.trim()}%`;
     conditions.push(or(ilike(products.name, term), ilike(products.brand, term), ilike(products.slug, term))!);
@@ -56,6 +59,7 @@ function orderFor(filters: ProductFilters): SQL[] {
 
 export async function getProducts(filters: ProductFilters = {}) {
   await ensureSeed();
+  await ensureExtra();
   const conditions = buildConditions(filters);
   const where = conditions.length ? and(...conditions) : undefined;
   const pageSize = Math.min(Math.max(filters.pageSize ?? 24, 1), 200);
@@ -81,17 +85,19 @@ export async function getCollection(handle: string) {
 
 export async function getBrands() {
   await ensureSeed();
+  await ensureExtra();
   return db.select({
     handle: collections.handle,
     title: collections.title,
     image: collections.image,
-    total: sql<number>`(select count(*)::int from ${products} p where p.brand_handle = ${collections.handle})`,
-    sample: sql<string | null>`(select p.image from ${products} p where p.brand_handle = ${collections.handle} order by p.bestseller desc, p.id limit 1)`,
+    total: sql<number>`(select count(*)::int from ${products} p where p.brand_handle = ${collections.handle} and p.active = true)`,
+    sample: sql<string | null>`(select p.image from ${products} p where p.brand_handle = ${collections.handle} and p.active = true order by p.bestseller desc, p.id limit 1)`,
   }).from(collections).where(eq(collections.isBrand, true)).orderBy(asc(collections.position));
 }
 
 export async function getBrandOptions(filters: ProductFilters) {
   await ensureSeed();
+  await ensureExtra();
   const conditions = buildConditions({ ...filters, brand: undefined });
   return db.select({ handle: products.brandHandle, title: products.brand, total: count() })
     .from(products)
@@ -100,16 +106,19 @@ export async function getBrandOptions(filters: ProductFilters) {
     .orderBy(asc(products.brand));
 }
 
-export async function getProductBySlug(slug: string) {
+export async function getProductBySlug(slug: string, includeHidden = false) {
   await ensureSeed();
-  const result = await db.select().from(products).where(eq(products.slug, slug)).limit(1);
+  await ensureExtra();
+  const where = includeHidden ? eq(products.slug, slug) : and(eq(products.slug, slug), eq(products.active, true));
+  const result = await db.select().from(products).where(where).limit(1);
   return result[0] ?? null;
 }
 
 export async function getRelatedProducts(productId: number, brandHandle: string, category: string) {
   await ensureSeed();
+  await ensureExtra();
   return db.select().from(products)
-    .where(and(or(eq(products.brandHandle, brandHandle), eq(products.category, category)), sql`${products.id} <> ${productId}`, sql`${products.stock} > 0`))
+    .where(and(eq(products.active, true), or(eq(products.brandHandle, brandHandle), eq(products.category, category)), sql`${products.id} <> ${productId}`, sql`${products.stock} > 0`))
     .orderBy(desc(sql`${products.brandHandle} = ${brandHandle}`), desc(products.bestseller), desc(products.rating))
     .limit(8);
 }
