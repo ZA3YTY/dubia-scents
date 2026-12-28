@@ -62,8 +62,8 @@ export function CheckoutForm() {
       });
       const data = await response.json();
       if (!response.ok) { waWindow?.close(); setError(data.message || "تعذر إتمام الطلب"); return; }
-      const notes = `${form.notes}${gift ? `${form.notes ? " · " : ""}تغليف هدية` : ""}${appliedCode ? ` · كود خصم: ${appliedCode} (-${data.discount} ج.م)` : ""} · الدفع: ${payment}`;
-      const url = whatsappLink(buildOrderMessage({ id: data.orderId, ...form, notes, subtotal: data.subtotal, shipping: data.shipping, total: data.total, items: data.items }));
+      const notes = `${form.notes}${gift ? `${form.notes ? " · " : ""}تغليف هدية` : ""}${appliedCode ? ` · كود خصم: ${appliedCode} (-${data.discount} ج.م)` : ""}`;
+      const url = whatsappLink(buildOrderMessage({ id: data.orderId, ...form, notes, paymentMethod: payment, subtotal: data.subtotal, shipping: data.shipping, total: data.total, items: data.items }));
       clearCart();
       if (waWindow && !waWindow.closed) {
         waWindow.location.href = url;
