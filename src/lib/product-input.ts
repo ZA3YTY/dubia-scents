@@ -3,7 +3,7 @@ import type { NewProduct } from "@/db/schema";
 export type ProductInput = Partial<{
   name: string; brand: string; slug: string; description: string; category: string; gender: string; size: string;
   price: number | string; compareAt: number | string | null; stock: number | string; image: string; secondaryImage: string | null;
-  notes: string[] | string; featured: boolean; bestseller: boolean; isNew: boolean; isDeal: boolean;
+  notes: string[] | string; featured: boolean; bestseller: boolean; isNew: boolean; isDeal: boolean; active: boolean;
 }>;
 
 const categories = ["oriental", "woody", "floral", "fresh"];
@@ -61,7 +61,7 @@ export function parseProductInput(input: ProductInput, partial = false): { data?
     data.notes = notes.map((note) => note.trim()).filter(Boolean).slice(0, 8);
   }
   if (input.description !== undefined) data.description = str(input.description);
-  for (const flag of ["featured", "bestseller", "isNew", "isDeal"] as const) {
+  for (const flag of ["featured", "bestseller", "isNew", "isDeal", "active"] as const) {
     if (input[flag] !== undefined) data[flag] = Boolean(input[flag]);
   }
   return { data };
