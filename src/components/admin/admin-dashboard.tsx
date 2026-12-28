@@ -103,7 +103,7 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
   );
 }
 
-const emptyForm = { name: "", brand: "", price: "", compareAt: "", stock: "20", size: "100 مل", category: "oriental", gender: "unisex", image: "", secondaryImage: "", notes: "", description: "", featured: false, bestseller: false, isNew: true, isDeal: false };
+const emptyForm = { name: "", brand: "", price: "", compareAt: "", stock: "20", size: "100 مل", category: "oriental", gender: "unisex", image: "", secondaryImage: "", notes: "", description: "", featured: false, bestseller: false, isNew: true, isDeal: false, active: true };
 type FormState = typeof emptyForm;
 
 function ProductsPanel() {
@@ -149,7 +149,7 @@ function ProductsPanel() {
                 <td className="p-3 font-semibold">{formatPrice(product.price)}</td>
                 <td className="p-3 text-ink/50">{product.compareAt ? formatPrice(product.compareAt) : "—"}</td>
                 <td className="p-3"><span className={cn("px-2 py-0.5 font-semibold", product.stock === 0 ? "bg-red-50 text-red-700" : product.stock <= 5 ? "bg-amber-50 text-amber-700" : "text-green-700")}>{product.stock}</span></td>
-                <td className="p-3"><div className="flex flex-wrap gap-1">{product.featured && <Badge>مميز</Badge>}{product.bestseller && <Badge>الأكثر مبيعًا</Badge>}{product.isNew && <Badge>جديد</Badge>}{product.isDeal && <Badge>عرض</Badge>}</div></td>
+                <td className="p-3"><div className="flex flex-wrap gap-1">{product.featured && <Badge>مميز</Badge>}{product.bestseller && <Badge>الأكثر مبيعًا</Badge>}{product.isNew && <Badge>جديد</Badge>}{product.isDeal && <Badge>عرض</Badge>}{!product.active && <Badge>مخفي</Badge>}</div></td>
                 <td className="p-3"><div className="flex justify-end gap-1"><button onClick={() => setEditing(product)} className="grid size-8 place-items-center border border-line hover:border-gold hover:text-gold" aria-label="تعديل"><Pencil size={14} /></button><button onClick={() => remove(product)} disabled={deleting === product.id} className="grid size-8 place-items-center border border-line text-red-700 hover:border-red-700" aria-label="حذف">{deleting === product.id ? <LoaderCircle className="animate-spin" size={14} /> : <Trash2 size={14} />}</button></div></td>
               </tr>
             ))}
@@ -170,7 +170,7 @@ function ProductModal({ product, onClose, onSaved }: { product: Product | null; 
   const [form, setForm] = useState<FormState>(() => product ? {
     name: product.name, brand: product.brand, price: String(product.price), compareAt: product.compareAt ? String(product.compareAt) : "", stock: String(product.stock),
     size: product.size, category: product.category, gender: product.gender, image: product.image, secondaryImage: product.secondaryImage ?? "",
-    notes: product.notes.join("، "), description: product.description, featured: product.featured, bestseller: product.bestseller, isNew: product.isNew, isDeal: product.isDeal,
+    notes: product.notes.join("، "), description: product.description, featured: product.featured, bestseller: product.bestseller, isNew: product.isNew, isDeal: product.isDeal, active: product.active ?? true,
   } : emptyForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -205,7 +205,7 @@ function ProductModal({ product, onClose, onSaved }: { product: Product | null; 
           {form.image && /^(https:\/\/|\/)/.test(form.image) && <div className="relative size-24 border border-line bg-white sm:col-span-2"><Image src={form.image} alt="معاينة" fill sizes="96px" className="object-contain p-1" /></div>}
           <div className="sm:col-span-2"><Field label="النوتات العطرية (افصل بفاصلة)"><input value={form.notes} onChange={(e) => set("notes", e.target.value)} className="field" placeholder="عود، زعفران، ورد، عنبر" /></Field></div>
           <div className="sm:col-span-2"><Field label="الوصف (يُكتب تلقائيًا إذا تُرك فارغًا)"><textarea value={form.description} onChange={(e) => set("description", e.target.value)} className="field min-h-24" /></Field></div>
-          <div className="flex flex-wrap gap-4 sm:col-span-2">{([["featured", "مميز"], ["bestseller", "الأكثر مبيعًا"], ["isNew", "وصل حديثًا"], ["isDeal", "ضمن العروض"]] as const).map(([key, label]) => <label key={key} className="flex cursor-pointer items-center gap-2 text-xs"><input type="checkbox" checked={form[key]} onChange={(e) => set(key, e.target.checked)} className="size-4 accent-[#b8754d]" />{label}</label>)}</div>
+          <div className="flex flex-wrap gap-4 sm:col-span-2">{([["featured", "مميز"], ["bestseller", "الأكثر مبيعًا"], ["isNew", "وصل حديثًا"], ["isDeal", "ضمن العروض"], ["active", "ظاهر في المتجر"]] as const).map(([key, label]) => <label key={key} className="flex cursor-pointer items-center gap-2 text-xs"><input type="checkbox" checked={form[key]} onChange={(e) => set(key, e.target.checked)} className="size-4 accent-[#b8754d]" />{label}</label>)}</div>
         </div>
         {error && <p className="mx-6 mb-2 border border-red-200 bg-red-50 p-3 text-xs text-red-700" role="alert">{error}</p>}
         <div className="flex justify-end gap-2 border-t border-line px-6 py-4"><button type="button" onClick={onClose} className="btn-outline min-h-10 px-5 text-xs">إلغاء</button><button disabled={saving} className="btn-primary min-h-10 px-6 text-xs">{saving ? <LoaderCircle className="animate-spin" size={16} /> : "حفظ"}</button></div>
