@@ -27,6 +27,7 @@ export type WhatsAppOrder = {
   city: string;
   address: string;
   notes?: string | null;
+  paymentMethod?: string | null;
   subtotal: number;
   shipping: number;
   total: number;
@@ -52,7 +53,7 @@ export function buildOrderMessage(order: WhatsAppOrder) {
     `المجموع: ${egp(order.subtotal)}`,
     `الشحن: ${order.shipping ? egp(order.shipping) : "مجاني"}`,
     `الإجمالي: ${egp(order.total)}`,
-    "طريقة الدفع: الدفع عند الاستلام",
+    `طريقة الدفع: ${order.paymentMethod || "الدفع عند الاستلام"}`,
   ];
   return lines.filter((line) => line !== null).join("\n");
 }
