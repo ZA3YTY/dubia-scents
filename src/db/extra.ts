@@ -14,6 +14,7 @@ export function ensureExtra() {
       await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT ''`);
       await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code text NOT NULL DEFAULT ''`);
       await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount integer NOT NULL DEFAULT 0`);
+      await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true`);
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
