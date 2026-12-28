@@ -28,6 +28,7 @@ export const products = pgTable("products", {
   bestseller: boolean("bestseller").notNull().default(false),
   isNew: boolean("is_new").notNull().default(false),
   isDeal: boolean("is_deal").notNull().default(false),
+  active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [index("products_brand_handle_idx").on(table.brandHandle)]);
 
