@@ -3,11 +3,13 @@ import { asc, count, eq, ilike, or } from "drizzle-orm";
 import { db } from "@/db";
 import { products, type NewProduct } from "@/db/schema";
 import { describe } from "@/db/seed";
+import { ensureExtra } from "@/db/extra";
 import { isAdmin } from "@/lib/admin-auth";
 import { parseProductInput, slugify, type ProductInput } from "@/lib/product-input";
 
 export async function POST(request: NextRequest) {
   if (!(await isAdmin())) return NextResponse.json({ message: "غير مصرح" }, { status: 401 });
+  await ensureExtra();
   const body = await request.json().catch(() => ({})) as ProductInput;
   const { data, error } = parseProductInput(body);
   if (error || !data) return NextResponse.json({ message: error }, { status: 400 });
@@ -30,6 +32,7 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   if (!(await isAdmin())) return NextResponse.json({ message: "غير مصرح" }, { status: 401 });
+  await ensureExtra();
   const q = request.nextUrl.searchParams.get("q")?.trim() ?? "";
   const page = Math.max(1, Number(request.nextUrl.searchParams.get("page")) || 1);
   const pageSize = 40;
