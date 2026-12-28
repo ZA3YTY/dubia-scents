@@ -1,4 +1,5 @@
 import pagesData from '../../data/pages.json';
+import { supabaseAdmin } from '@/lib/supabase/server';
 
 export type ContentPage = { handle: string; title: string; body: string; kind: "page" | "policy" };
 
@@ -14,8 +15,29 @@ export const pageTitlesAr: Record<string, string> = {
   contact: "تواصل معنا",
 };
 
+const defaultBodies: Record<string, string> = {
+  "about-us": "<p>دوبيا سينتس علامة عطور مصرية، بنختار عطورنا بعناية عشان توصلك تجربة فخمة تليق بيك.</p><p>للاستفسار تواصل معنا على واتساب في أي وقت.</p>",
+  "return-policy": "<p>يمكنك الاستبدال أو الإرجاع خلال ١٤ يوم من الاستلام بشرط أن يكون المنتج بحالته الأصلية ولم يتم فتحه.</p><p>للطلب تواصل معنا على واتساب.</p>",
+  "shipping-policy": "<p>نشحن لجميع محافظات مصر، ومدة التوصيل من يومين إلى خمسة أيام عمل حسب المحافظة.</p>",
+};
+
 export function getContentPage(handle: string, kind?: "page" | "policy") {
   return pages.find((page) => page.handle === handle && (!kind || page.kind === kind)) ?? null;
+}
+
+export async function getContentPageLive(handle: string, kind?: "page" | "policy"): Promise<ContentPage | null> {
+  try {
+    const { data } = await supabaseAdmin.from('pages').select('slug,title,content').eq('slug', handle).eq('published', true).maybeSingle();
+    if (data?.content) {
+      const raw = String(data.content);
+      const body = raw.includes('<') ? raw : raw.split(/\n+/).filter(Boolean).map((l) => `<p>${l}</p>`).join('');
+      return { handle, title: data.title || pageTitlesAr[handle] || handle, body, kind: kind ?? 'page' };
+    }
+  } catch {}
+  const fromFile = getContentPage(handle, kind) ?? getContentPage(handle);
+  if (fromFile) return fromFile;
+  if (defaultBodies[handle]) return { handle, title: pageTitlesAr[handle] ?? handle, body: defaultBodies[handle], kind: kind ?? 'page' };
+  return null;
 }
 
 export function listPolicies() {
