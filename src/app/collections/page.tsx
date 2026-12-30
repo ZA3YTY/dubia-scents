@@ -38,7 +38,7 @@ export default async function BrandsPage() {
             كل الماركات
           </h1>
           <p className="mx-auto mt-3 max-w-lg text-sm font-light text-ink/55">
-            {brands.length} ماركة و{total.toLocaleString("ar-EG")} منتج، كلها
+            {brands.length} ماركة و{total.toLocaleString("ar-EG")} منتج — كلها
             أصلية ١٠٠٪.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-1.5" dir="ltr">
@@ -56,7 +56,7 @@ export default async function BrandsPage() {
       </section>
 
       <div className="container-ds py-12">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {brands.map((brand, index) => {
             const letter = brand.title[0]?.toUpperCase() ?? "#";
             const firstOfLetter =
@@ -70,9 +70,9 @@ export default async function BrandsPage() {
                 key={brand.handle}
                 id={firstOfLetter ? `letter-${letter}` : undefined}
                 href={`/collections/${brand.handle}`}
-                className="group flex scroll-mt-40 items-center gap-4 border border-line bg-white p-4 transition hover:-translate-y-1 hover:border-gold hover:shadow-xl"
+                className="group scroll-mt-40 border border-line bg-white transition hover:-translate-y-1 hover:border-gold hover:shadow-xl"
               >
-                <span className="relative block size-20 shrink-0">
+                <span className="relative block aspect-[3/2] border-b border-line">
                   <Image
                     src={
                       brand.image ??
@@ -81,16 +81,16 @@ export default async function BrandsPage() {
                     }
                     alt={brand.title}
                     fill
-                    sizes="80px"
-                    className="object-contain transition group-hover:scale-105"
+                    sizes="(max-width: 640px) 50vw, 20vw"
+                    className="object-contain p-5 transition group-hover:scale-105"
                   />
                 </span>
-                <span className="min-w-0">
-                  <span className="font-brand block truncate text-sm font-semibold text-copper">
-                    {titleCase(brand.title)}
+                <span className="block p-3 text-center">
+                  <span className="font-brand block truncate text-[11px] font-semibold text-copper">
+                    {brand.title}
                   </span>
-                  <span className="mt-1 block text-[11px] text-ink/45">
-                    {Number(brand.total)} منتج
+                  <span className="mt-1 block text-[10px] text-ink/45">
+                    {Number(brand.total)} منتج · {titleCase(brand.title)}
                   </span>
                 </span>
               </Link>
