@@ -1,5 +1,4 @@
 "use client";
-
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,26 +21,19 @@ function customerWhatsApp(phone: string, text: string) {
 export function AdminDashboard({ data }: { data: DashboardData }) {
   const router = useRouter();
   const [tab, setTab] = useState<"orders" | "products">("orders");
-
-  async function logout() {
-    await fetch("/api/admin/login", { method: "DELETE" });
-    router.refresh();
-  }
-
+  async function logout() { await fetch("/api/admin/login", { method: "DELETE" }); router.refresh(); }
   return (
     <div className="container-ds py-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div><p className="font-brand text-[11px] font-semibold text-gold">DUBAI SCENTS ADMIN</p><h1 className="font-display mt-1 text-3xl font-semibold md:text-4xl">لوحة الإدارة</h1></div>
         <div className="flex gap-2"><Link href="/" target="_blank" className="btn-outline min-h-10 px-4 text-xs"><ExternalLink size={14} /> عرض المتجر</Link><button onClick={logout} className="btn-outline min-h-10 border-red-200 px-4 text-xs text-red-700 hover:border-red-700 hover:bg-red-700"><LogOut size={14} /> خروج</button></div>
       </div>
-
       <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat icon={ShoppingCart} label="إجمالي الطلبات" value={String(data.totalOrders)} />
         <Stat icon={Banknote} label="المبيعات" value={formatPrice(data.revenue)} />
         <Stat icon={Package} label="طلبات بانتظار التأكيد" value={String(data.pendingOrders)} highlight={data.pendingOrders > 0} />
         <Stat icon={AlertTriangle} label="منتجات مخزونها منخفض" value={`${data.lowStock} / ${data.productCount}`} highlight={data.lowStock > 0} />
       </div>
-
       <div className="mt-10 flex gap-2 border-b border-line">
         {([["orders", `الطلبات (${data.orders.length})`], ["products", `المنتجات (${data.productCount})`]] as const).map(([key, label]) => <button key={key} onClick={() => setTab(key)} className={cn("-mb-px border-b-2 px-5 py-3 text-sm font-semibold transition", tab === key ? "border-gold text-gold" : "border-transparent text-ink/50 hover:text-ink")}>{label}</button>)}
       </div>
@@ -60,16 +52,13 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
   const [saving, setSaving] = useState<string | null>(null);
   const [statuses, setStatuses] = useState<Record<string, string>>({});
   const visible = orders.filter((order) => filter === "all" || (statuses[order.id] ?? order.status) === filter);
-
   async function updateStatus(id: string, status: string) {
     setSaving(id);
     const response = await fetch(`/api/admin/orders/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
     if (response.ok) { setStatuses((current) => ({ ...current, [id]: status })); router.refresh(); }
     setSaving(null);
   }
-
   if (!orders.length) return <div className="border border-dashed border-line bg-paper p-12 text-center text-sm text-ink/50">لا توجد طلبات بعد. ستظهر هنا فور أن يطلب أي عميل من المتجر.</div>;
-
   return (
     <div>
       <div className="mb-5 flex flex-wrap gap-2">{[["all", "الكل"], ...Object.entries(orderStatusLabels).map(([key, value]) => [key, value.label])].map(([key, label]) => <button key={key} onClick={() => setFilter(key)} className={cn("border px-3 py-1.5 text-xs", filter === key ? "border-forest bg-forest text-white" : "border-line bg-paper hover:border-gold")}>{label}</button>)}</div>
@@ -103,7 +92,7 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
   );
 }
 
-const emptyForm = { name: "", brand: "", price: "", compareAt: "", stock: "20", size: "100 مل", category: "oriental", gender: "unisex", image: "", secondaryImage: "", notes: "", description: "", featured: false, bestseller: false, isNew: true, isDeal: false, active: true };
+const emptyForm = { name: "", brand: "", price: "", compareAt: "", stock: "20", size: "100 مل", category: "oriental", gender: "unisex", image: "", secondaryImage: "", notes: "", description: "", featured: false, bestseller: false, isNew: true, isDeal: false, active: true, collections: [] as string[] };
 type FormState = typeof emptyForm;
 
 function ProductsPanel() {
@@ -114,24 +103,16 @@ function ProductsPanel() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Product | "new" | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
-  const visible = result.products;
-
   const load = useCallback(() => {
-    return fetch(`/api/admin/products?q=${encodeURIComponent(search)}&page=${page}`).then((r) => r.json()).then((data) => {
-      setResult({ products: data.products ?? [], total: data.total ?? 0, pages: data.pages ?? 1 });
-      setLoading(false);
-    });
+    return fetch(`/api/admin/products?q=${encodeURIComponent(search)}&page=${page}`).then((r) => r.json()).then((data) => { setResult({ products: data.products ?? [], total: data.total ?? 0, pages: data.pages ?? 1 }); setLoading(false); });
   }, [search, page]);
   useEffect(() => { load(); }, [load]);
-
   async function remove(product: Product) {
     if (!window.confirm(`حذف ${product.name} نهائيًا؟`)) return;
     setDeleting(product.id);
     await fetch(`/api/admin/products/${product.id}`, { method: "DELETE" });
-    setDeleting(null);
-    load();
+    setDeleting(null); load();
   }
-
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -143,7 +124,7 @@ function ProductsPanel() {
         <table className="w-full min-w-[760px] text-xs">
           <thead className="bg-ivory text-ink/60"><tr><th className="p-3 text-right font-semibold">المنتج</th><th className="p-3 text-right font-semibold">السعر</th><th className="p-3 text-right font-semibold">قبل الخصم</th><th className="p-3 text-right font-semibold">المخزون</th><th className="p-3 text-right font-semibold">الشارات</th><th className="p-3" /></tr></thead>
           <tbody className="divide-y divide-line">
-            {visible.map((product) => (
+            {result.products.map((product) => (
               <tr key={product.id} className="hover:bg-ivory/50">
                 <td className="p-3"><div className="flex items-center gap-3"><span className="relative size-12 shrink-0 border border-line bg-white"><Image src={product.image} alt="" fill sizes="48px" className="object-contain p-0.5" /></span><div><Link href={`/product/${product.slug}`} target="_blank" className="font-semibold hover:text-gold" dir="ltr">{product.name}</Link><p className="font-brand mt-0.5 text-[10px] text-gold">{product.brand}</p></div></div></td>
                 <td className="p-3 font-semibold">{formatPrice(product.price)}</td>
@@ -167,18 +148,20 @@ function Badge({ children }: { children: React.ReactNode }) {
 }
 
 function ProductModal({ product, onClose, onSaved }: { product: Product | null; onClose: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState<FormState>(() => product ? {
-    name: product.name, brand: product.brand, price: String(product.price), compareAt: product.compareAt ? String(product.compareAt) : "", stock: String(product.stock),
-    size: product.size, category: product.category, gender: product.gender, image: product.image, secondaryImage: product.secondaryImage ?? "",
-    notes: product.notes.join("، "), description: product.description, featured: product.featured, bestseller: product.bestseller, isNew: product.isNew, isDeal: product.isDeal, active: product.active ?? true,
-  } : emptyForm);
+  const [form, setForm] = useState<FormState>(() => product ? { name: product.name, brand: product.brand, price: String(product.price), compareAt: product.compareAt ? String(product.compareAt) : "", stock: String(product.stock), size: product.size, category: product.category, gender: product.gender, image: product.image, secondaryImage: product.secondaryImage ?? "", notes: product.notes.join("، "), description: product.description, featured: product.featured, bestseller: product.bestseller, isNew: product.isNew, isDeal: product.isDeal, active: product.active ?? true, collections: (product as any).collections ?? [] } : emptyForm);
+  const [brands, setBrands] = useState<Array<{ name: string }>>([]);
+  const [collections, setCollections] = useState<Array<{ handle: string; title: string }>>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((current) => ({ ...current, [key]: value }));
-
+  useEffect(() => {
+    fetch("/api/admin/extra").then((r) => r.json()).then((d) => {
+      setBrands(d.brands ?? []);
+      setCollections(d.collections ?? []);
+    }).catch(() => {});
+  }, []);
   async function submit(event: FormEvent) {
-    event.preventDefault();
-    setSaving(true); setError("");
+    event.preventDefault(); setSaving(true); setError("");
     const payload = { ...form, compareAt: form.compareAt || null, description: form.description || undefined };
     const response = await fetch(product ? `/api/admin/products/${product.id}` : "/api/admin/products", { method: product ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const data = await response.json().catch(() => ({}));
@@ -186,14 +169,32 @@ function ProductModal({ product, onClose, onSaved }: { product: Product | null; 
     if (!response.ok) { setError(data.message || "تعذر الحفظ"); return; }
     onSaved();
   }
-
   return (
     <div className="fixed inset-0 z-[90] overflow-y-auto bg-ink/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
       <form onSubmit={submit} className="scale-in relative mx-auto my-8 w-full max-w-2xl bg-paper shadow-2xl">
         <div className="flex items-center justify-between border-b border-line px-6 py-4"><h2 className="font-display text-2xl font-semibold">{product ? "تعديل المنتج" : "إضافة منتج جديد"}</h2><button type="button" onClick={onClose} className="grid size-9 place-items-center rounded-full hover:bg-ivory" aria-label="إغلاق"><X size={19} /></button></div>
         <div className="grid gap-4 p-6 sm:grid-cols-2">
           <Field label="اسم العطر *"><input required value={form.name} onChange={(e) => set("name", e.target.value)} className="field" placeholder="KHAMRAH" dir="auto" /></Field>
-          <Field label="الماركة *"><input required value={form.brand} onChange={(e) => set("brand", e.target.value)} className="field" placeholder="LATTAFA" dir="auto" /></Field>
+          <Field label="الماركة *">
+            <select required value={form.brand} onChange={(e) => set("brand", e.target.value)} className="field">
+              <option value="">اختر الماركة…</option>
+              {form.brand && !brands.some((b) => b.name === form.brand) && <option value={form.brand}>{form.brand}</option>}
+              {brands.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
+            </select>
+          </Field>
+          <div className="sm:col-span-2">
+            <Field label="يظهر في صفحات">
+              <div className="flex flex-wrap gap-3 border border-line bg-white p-3">
+                {collections.map((c) => (
+                  <label key={c.handle} className="flex cursor-pointer items-center gap-2 text-xs">
+                    <input type="checkbox" checked={form.collections.includes(c.handle)} onChange={(e) => set("collections", e.target.checked ? [...form.collections, c.handle] : form.collections.filter((h) => h !== c.handle))} className="size-4 accent-[#b8754d]" />
+                    {c.title}
+                  </label>
+                ))}
+                {!collections.length && <span className="text-xs text-ink/45">جارٍ تحميل الصفحات…</span>}
+              </div>
+            </Field>
+          </div>
           <Field label="السعر (ج.م) *"><input required type="number" min={1} value={form.price} onChange={(e) => set("price", e.target.value)} className="field" /></Field>
           <Field label="السعر قبل الخصم"><input type="number" min={1} value={form.compareAt} onChange={(e) => set("compareAt", e.target.value)} className="field" placeholder="اختياري" /></Field>
           <Field label="المخزون *"><input required type="number" min={0} value={form.stock} onChange={(e) => set("stock", e.target.value)} className="field" /></Field>
