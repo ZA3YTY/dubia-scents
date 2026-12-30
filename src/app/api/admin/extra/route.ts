@@ -8,9 +8,21 @@ export const dynamic = "force-dynamic";
 
 const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `item-${Date.now()}`;
 
+const DEFAULT_PAGES: Array<[string, string]> = [
+  ["من نحن", "about-us"],
+  ["سياسة الشحن", "shipping-policy"],
+  ["سياسة الخصوصية", "privacy-policy"],
+  ["سياسة الاستبدال والاسترجاع", "returns-policy"],
+  ["الشروط والأحكام", "terms"],
+  ["تواصل معنا", "contact-us"],
+];
+
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   await rows(sql`UPDATE collections SET is_brand = true WHERE handle IN (SELECT slug FROM brands)`);
+  for (const [title, slug] of DEFAULT_PAGES) {
+    await db.execute(sql`INSERT INTO pages (title, slug, content, published) SELECT ${title}, ${slug}, ${`محتوى صفحة ${title}`}, true WHERE NOT EXISTS (SELECT 1 FROM pages WHERE slug = ${slug})`);
+  }
   const [brands, pages, paymentMethods, coupons, texts, collections] = await Promise.all([
     rows(sql`SELECT b.*, (SELECT count(*)::int FROM products p WHERE p.brand_handle = b.slug) AS products_count FROM brands b ORDER BY b.position, b.id`),
     rows(sql`SELECT * FROM pages ORDER BY id`),
