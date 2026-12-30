@@ -8,7 +8,7 @@ const TABS = [
   ["coupons", "الكوبونات"], ["texts", "نصوص الموقع"],
 ] as const;
 const FIELDS: Record<string, Array<[string, string, string?]>> = {
-  brands: [["name", "اسم الماركة *"], ["image", "رابط الصورة"], ["description", "الوصف", "area"], ["position", "الترتيب", "number"]],
+  brands: [["name", "اسم الماركة *"], ["image", "رابط الصورة"], ["description", "الوصف", "area"], ["position", "الترتيب", "number"], ["active", "ظاهرة في المتجر", "check"]],
   pages: [["title", "عنوان الصفحة *"], ["slug", "الرابط (slug)"], ["content", "المحتوى", "area"], ["published", "منشورة", "check"]],
   paymentMethods: [["name", "الاسم *"], ["details", "التفاصيل (رقم المحفظة مثلًا)", "area"], ["position", "الترتيب", "number"], ["active", "مفعّلة", "check"]],
   coupons: [["code", "كود الخصم *"], ["type", "النوع: percent أو fixed"], ["value", "قيمة الخصم", "number"], ["min_total", "أقل إجمالي للطلب", "number"], ["usage_limit", "حد الاستخدام (0 = بلا حد)", "number"], ["active", "مفعّل", "check"]],
