@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function PolicyPage({ params }: Props) {
   const { handle } = await params;
-  const page = await getContentPageLive(handle, "policy");
+  const page = await getContentPageLive(handle);
   if (!page) notFound();
   return <ContentPageView page={page} />;
 }
