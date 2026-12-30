@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Banknote, ExternalLink, LoaderCircle, LogOut, Package, Pencil, Phone, Plus, Search, ShoppingCart, Trash2, X } from "lucide-react";
+import { AlertTriangle, Banknote, ExternalLink, LayoutGrid, List, LoaderCircle, LogOut, Package, Pencil, Phone, Plus, Search, ShoppingCart, Trash2, X } from "lucide-react";
 import type { Order, Product, orderItems } from "@/db/schema";
 import { categoryLabels, formatPrice, genderLabels, orderStatusLabels } from "@/lib/format";
 import { WhatsAppIcon } from "@/components/social-icons";
@@ -99,10 +99,13 @@ function ProductsPanel() {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [view, setView] = useState<"grid" | "list">("grid");
   const [result, setResult] = useState<{ products: Product[]; total: number; pages: number }>({ products: [], total: 0, pages: 1 });
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Product | "new" | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
+  useEffect(() => { const saved = localStorage.getItem("admin-products-view"); if (saved === "grid" || saved === "list") setView(saved); }, []);
+  function changeView(next: "grid" | "list") { setView(next); localStorage.setItem("admin-products-view", next); }
   const load = useCallback(() => {
     return fetch(`/api/admin/products?q=${encodeURIComponent(search)}&page=${page}`).then((r) => r.json()).then((data) => { setResult({ products: data.products ?? [], total: data.total ?? 0, pages: data.pages ?? 1 }); setLoading(false); });
   }, [search, page]);
@@ -113,30 +116,66 @@ function ProductsPanel() {
     await fetch(`/api/admin/products/${product.id}`, { method: "DELETE" });
     setDeleting(null); load();
   }
+  const actions = (product: Product) => (
+    <div className="flex gap-1">
+      <button onClick={() => setEditing(product)} className="grid size-8 place-items-center border border-line bg-paper hover:border-gold hover:text-gold" aria-label="تعديل"><Pencil size={14} /></button>
+      <button onClick={() => remove(product)} disabled={deleting === product.id} className="grid size-8 place-items-center border border-line bg-paper text-red-700 hover:border-red-700" aria-label="حذف">{deleting === product.id ? <LoaderCircle className="animate-spin" size={14} /> : <Trash2 size={14} />}</button>
+    </div>
+  );
+  const badges = (product: Product) => (
+    <div className="flex flex-wrap gap-1">{product.featured && <Badge>مميز</Badge>}{product.bestseller && <Badge>الأكثر مبيعًا</Badge>}{product.isNew && <Badge>جديد</Badge>}{product.isDeal && <Badge>عرض</Badge>}{!product.active && <Badge>مخفي</Badge>}</div>
+  );
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <form onSubmit={(e) => { e.preventDefault(); setLoading(true); setPage(1); setSearch(query.trim()); }} className="relative w-full max-w-xs"><Search className="absolute right-3 top-1/2 -translate-y-1/2 text-ink/35" size={15} /><input value={query} onChange={(e) => setQuery(e.target.value)} className="field py-2.5 pr-9 text-xs" placeholder="ابحث بالاسم أو الماركة ثم Enter…" /></form>
         <p className="text-xs text-ink/50">{loading ? "جارٍ التحميل…" : `${result.total} منتج`}</p>
-        <button onClick={() => setEditing("new")} className="btn-primary min-h-10 px-5 text-xs"><Plus size={15} /> إضافة منتج</button>
+        <div className="flex items-center gap-2">
+          <div className="flex border border-line bg-paper">
+            <button onClick={() => changeView("grid")} className={cn("flex min-h-10 items-center gap-1.5 px-3 text-xs font-semibold", view === "grid" ? "bg-forest text-white" : "text-ink/55 hover:text-ink")}><LayoutGrid size={15} /> شبكة</button>
+            <button onClick={() => changeView("list")} className={cn("flex min-h-10 items-center gap-1.5 px-3 text-xs font-semibold", view === "list" ? "bg-forest text-white" : "text-ink/55 hover:text-ink")}><List size={15} /> قائمة</button>
+          </div>
+          <button onClick={() => setEditing("new")} className="btn-primary min-h-10 px-5 text-xs"><Plus size={15} /> إضافة منتج</button>
+        </div>
       </div>
-      <div className="overflow-x-auto border border-line bg-paper">
-        <table className="w-full min-w-[760px] text-xs">
-          <thead className="bg-ivory text-ink/60"><tr><th className="p-3 text-right font-semibold">المنتج</th><th className="p-3 text-right font-semibold">السعر</th><th className="p-3 text-right font-semibold">قبل الخصم</th><th className="p-3 text-right font-semibold">المخزون</th><th className="p-3 text-right font-semibold">الشارات</th><th className="p-3" /></tr></thead>
-          <tbody className="divide-y divide-line">
-            {result.products.map((product) => (
-              <tr key={product.id} className="hover:bg-ivory/50">
-                <td className="p-3"><div className="flex items-center gap-3"><span className="relative size-12 shrink-0 border border-line bg-white"><Image src={product.image} alt="" fill sizes="48px" className="object-contain p-0.5" /></span><div><Link href={`/product/${product.slug}`} target="_blank" className="font-semibold hover:text-gold" dir="ltr">{product.name}</Link><p className="font-brand mt-0.5 text-[10px] text-gold">{product.brand}</p></div></div></td>
-                <td className="p-3 font-semibold">{formatPrice(product.price)}</td>
-                <td className="p-3 text-ink/50">{product.compareAt ? formatPrice(product.compareAt) : "—"}</td>
-                <td className="p-3"><span className={cn("px-2 py-0.5 font-semibold", product.stock === 0 ? "bg-red-50 text-red-700" : product.stock <= 5 ? "bg-amber-50 text-amber-700" : "text-green-700")}>{product.stock}</span></td>
-                <td className="p-3"><div className="flex flex-wrap gap-1">{product.featured && <Badge>مميز</Badge>}{product.bestseller && <Badge>الأكثر مبيعًا</Badge>}{product.isNew && <Badge>جديد</Badge>}{product.isDeal && <Badge>عرض</Badge>}{!product.active && <Badge>مخفي</Badge>}</div></td>
-                <td className="p-3"><div className="flex justify-end gap-1"><button onClick={() => setEditing(product)} className="grid size-8 place-items-center border border-line hover:border-gold hover:text-gold" aria-label="تعديل"><Pencil size={14} /></button><button onClick={() => remove(product)} disabled={deleting === product.id} className="grid size-8 place-items-center border border-line text-red-700 hover:border-red-700" aria-label="حذف">{deleting === product.id ? <LoaderCircle className="animate-spin" size={14} /> : <Trash2 size={14} />}</button></div></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {view === "grid" ? (
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+          {result.products.map((product) => (
+            <article key={product.id} className="border border-line bg-paper">
+              <div className="relative aspect-square border-b border-line bg-white">
+                <Image src={product.image} alt={product.name} fill sizes="(max-width: 768px) 50vw, 25vw" className="object-contain p-4" />
+                <div className="absolute left-2 top-2">{actions(product)}</div>
+                {!product.active && <span className="absolute right-2 top-2 bg-red-50 px-2 py-1 text-[10px] font-semibold text-red-700">مخفي</span>}
+              </div>
+              <div className="space-y-2 p-4">
+                <div><Link href={`/product/${product.slug}`} target="_blank" className="font-semibold hover:text-gold" dir="ltr">{product.name}</Link><p className="font-brand mt-0.5 text-[10px] text-gold">{product.brand}</p></div>
+                <div className="flex items-center justify-between text-xs"><span className="font-bold text-forest">{formatPrice(product.price)}</span>{product.compareAt ? <span className="text-ink/45 line-through">{formatPrice(product.compareAt)}</span> : null}</div>
+                <div className="flex items-center justify-between text-xs"><span className="text-ink/50">المخزون</span><span className={cn("px-2 py-0.5 font-semibold", product.stock === 0 ? "bg-red-50 text-red-700" : product.stock <= 5 ? "bg-amber-50 text-amber-700" : "text-green-700")}>{product.stock}</span></div>
+                {badges(product)}
+              </div>
+            </article>
+          ))}
+          {!loading && !result.products.length && <p className="col-span-full border border-dashed border-line bg-paper p-12 text-center text-sm text-ink/50">لا توجد منتجات.</p>}
+        </div>
+      ) : (
+        <div className="overflow-x-auto border border-line bg-paper">
+          <table className="w-full min-w-[760px] text-xs">
+            <thead className="bg-ivory text-ink/60"><tr><th className="p-3 text-right font-semibold">المنتج</th><th className="p-3 text-right font-semibold">السعر</th><th className="p-3 text-right font-semibold">قبل الخصم</th><th className="p-3 text-right font-semibold">المخزون</th><th className="p-3 text-right font-semibold">الشارات</th><th className="p-3" /></tr></thead>
+            <tbody className="divide-y divide-line">
+              {result.products.map((product) => (
+                <tr key={product.id} className="hover:bg-ivory/50">
+                  <td className="p-3"><div className="flex items-center gap-3"><span className="relative size-12 shrink-0 border border-line bg-white"><Image src={product.image} alt="" fill sizes="48px" className="object-contain p-0.5" /></span><div><Link href={`/product/${product.slug}`} target="_blank" className="font-semibold hover:text-gold" dir="ltr">{product.name}</Link><p className="font-brand mt-0.5 text-[10px] text-gold">{product.brand}</p></div></div></td>
+                  <td className="p-3 font-semibold">{formatPrice(product.price)}</td>
+                  <td className="p-3 text-ink/50">{product.compareAt ? formatPrice(product.compareAt) : "—"}</td>
+                  <td className="p-3"><span className={cn("px-2 py-0.5 font-semibold", product.stock === 0 ? "bg-red-50 text-red-700" : product.stock <= 5 ? "bg-amber-50 text-amber-700" : "text-green-700")}>{product.stock}</span></td>
+                  <td className="p-3">{badges(product)}</td>
+                  <td className="p-3"><div className="flex justify-end">{actions(product)}</div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {result.pages > 1 && <div className="mt-5 flex items-center justify-center gap-3 text-xs"><button disabled={page <= 1} onClick={() => { setLoading(true); setPage(page - 1); }} className="btn-outline min-h-9 px-4 text-xs disabled:opacity-40">السابق</button><span>صفحة {page} من {result.pages}</span><button disabled={page >= result.pages} onClick={() => { setLoading(true); setPage(page + 1); }} className="btn-outline min-h-9 px-4 text-xs disabled:opacity-40">التالي</button></div>}
       {editing && <ProductModal product={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </div>
