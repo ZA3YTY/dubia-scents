@@ -79,7 +79,7 @@ export async function getBrands() {
     SELECT b.slug AS handle, b.name AS title, nullif(b.image, '') AS image,
       (SELECT count(*)::int FROM products p WHERE p.brand_handle = b.slug AND p.active = true) AS total,
       (SELECT p.image FROM products p WHERE p.brand_handle = b.slug AND p.active = true ORDER BY p.bestseller DESC, p.id LIMIT 1) AS sample
-    FROM brands b WHERE b.active = true ORDER BY b.position, b.name`);
+    FROM brands b WHERE coalesce(b.active, true) = true ORDER BY b.position, b.name`);
   return (r.rows ?? r) as Array<{ handle: string; title: string; image: string | null; total: number; sample: string | null }>;
 }
 
