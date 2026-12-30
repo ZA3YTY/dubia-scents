@@ -10,7 +10,6 @@ import {
   Check,
   LoaderCircle,
   LockKeyhole,
-  PackageCheck,
   ShoppingBag,
   Truck,
 } from "lucide-react";
@@ -34,7 +33,6 @@ export function CheckoutForm() {
   const router = useRouter();
   const { items, subtotal, hydrated, clearCart } = useStore();
   const [form, setForm] = useState(initialForm);
-  const [gift, setGift] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [coupon, setCoupon] = useState("");
@@ -111,7 +109,7 @@ export function CheckoutForm() {
           ...form,
           couponCode: appliedCode,
           paymentMethod: payment,
-          notes: `${form.notes}${gift ? `${form.notes ? " · " : ""}تغليف هدية` : ""} · الدفع: ${payment}`,
+          notes: `${form.notes} · الدفع: ${payment}`,
           items: items.map((item) => ({
             productId: item.productId,
             quantity: item.quantity,
@@ -125,7 +123,7 @@ export function CheckoutForm() {
         setError(data.message || "تعذر إتمام الطلب");
         return;
       }
-      const notes = `${form.notes}${gift ? `${form.notes ? " · " : ""}تغليف هدية` : ""}${appliedCode ? ` · كود خصم: ${appliedCode} (-${data.discount} ج.م)` : ""}`;
+      const notes = `${form.notes}${appliedCode ? ` · كود خصم: ${appliedCode} (-${data.discount} ج.م)` : ""}`;
       const url = whatsappLink(
         buildOrderMessage({
           id: data.orderId,
@@ -323,16 +321,6 @@ export function CheckoutForm() {
                 placeholder="مثال: الاتصال قبل الوصول"
               />
             </Label>
-            <label className="mt-5 flex cursor-pointer items-center gap-3 border border-line bg-ivory/60 p-4 text-xs">
-              <input
-                type="checkbox"
-                checked={gift}
-                onChange={(e) => setGift(e.target.checked)}
-                className="size-4 accent-[#b8754d]"
-              />
-              <span className="flex-1">أريد تغليف الطلب كهدية مجانًا</span>
-              <PackageCheck size={18} className="text-gold" />
-            </label>
           </section>
 
           <section className="border border-line bg-paper p-6 sm:p-8">
@@ -452,10 +440,6 @@ export function CheckoutForm() {
             <div className="flex justify-between">
               <span className="text-ink/50">التوصيل</span>
               <span>{shipping ? formatPrice(shipping) : "مجاني"}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-ink/50">تغليف الهدية</span>
-              <span className="text-forest">مجاني</span>
             </div>
           </div>
 
