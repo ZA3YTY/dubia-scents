@@ -4,12 +4,30 @@ import { rows } from "@/db/extra";
 
 export const dynamic = "force-dynamic";
 
+const linkCls = "font-semibold text-gold underline decoration-gold/40 underline-offset-4 hover:decoration-gold";
+
+function linkify(text: string, keyPrefix: string) {
+  const parts = text.split(/(https?:\/\/[^\s]+|@[A-Za-z0-9_.]+)/g);
+  return parts.map((part, i) => {
+    const key = `${keyPrefix}-${i}`;
+    if (/^https?:\/\//.test(part)) {
+      return <a key={key} href={part} target="_blank" rel="noreferrer" dir="ltr" className={linkCls}>{part.replace(/^https?:\/\//, "")}</a>;
+    }
+    if (/^@[A-Za-z0-9_.]+$/.test(part)) {
+      const handle = part.slice(1);
+      const href = /تيك ?توك|tiktok/i.test(text) ? `https://www.tiktok.com/@${handle}` : `https://www.instagram.com/${handle}`;
+      return <a key={key} href={href} target="_blank" rel="noreferrer" dir="ltr" className={linkCls}>{part}</a>;
+    }
+    return <span key={key}>{part}</span>;
+  });
+}
+
 function inline(text: string) {
   return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith("**") && part.endsWith("**") ? (
-      <strong key={i} className="font-bold text-ink">{part.slice(2, -2)}</strong>
+      <strong key={i} className="font-bold text-ink">{linkify(part.slice(2, -2), `s${i}`)}</strong>
     ) : (
-      <span key={i}>{part}</span>
+      <span key={i}>{linkify(part, `t${i}`)}</span>
     )
   );
 }
@@ -18,7 +36,8 @@ function Content({ text }: { text: string }) {
   const lines = text.split("\n").map((l) => l.trim());
   const blocks: React.ReactNode[] = [];
   let list: string[] = [];
-  const flush = (key: string) => {
+  let links: Array<[string, string]> = [];
+  const flushList = (key: string) => {
     if (!list.length) return;
     const items = list; list = [];
     blocks.push(
@@ -32,9 +51,26 @@ function Content({ text }: { text: string }) {
       </ul>
     );
   };
+  const flushLinks = (key: string) => {
+    if (!links.length) return;
+    const items = links; links = [];
+    blocks.push(
+      <div key={key} className="my-8 grid gap-3 sm:grid-cols-2">
+        {items.map(([label, url], i) => (
+          <a key={i} href={url} target="_blank" rel="noreferrer" className="group flex items-center justify-between gap-3 border border-line bg-ivory/60 px-5 py-4 transition hover:border-gold hover:bg-ink">
+            <span className="font-display text-lg font-semibold group-hover:text-paper">{label}</span>
+            <span className="text-gold">↗</span>
+          </a>
+        ))}
+      </div>
+    );
+  };
+  const flush = (key: string) => { flushList(key + "l"); flushLinks(key + "k"); };
   lines.forEach((line, i) => {
     const key = `b${i}`;
     if (!line) { flush(key); return; }
+    const link = line.match(/^\[(?:رابط|QR):\s*(.+?)\s*\|\s*(https?:\/\/[^\]]+)\]$/i);
+    if (link) { flushList(key); links.push([link[1], link[2].trim()]); return; }
     const img = line.match(/^!\[(.*?)\]\((.*?)\)$/) || line.match(/^\[صورة:\s*(.*?)\]$/);
     if (img) {
       flush(key);
@@ -68,7 +104,7 @@ function Content({ text }: { text: string }) {
       blocks.push(<h3 key={key} className="mb-3 mt-8 font-display text-xl font-semibold text-gold">{inline(line.slice(3))}</h3>);
       return;
     }
-    if (line.startsWith("- ") || line.startsWith("* ") || line.startsWith("✦ ")) { list.push(line.slice(2)); return; }
+    if (line.startsWith("- ") || line.startsWith("* ") || line.startsWith("✦ ")) { flushLinks(key); list.push(line.slice(2)); return; }
     flush(key);
     blocks.push(<p key={key} className="my-4 text-[17px] leading-9 text-ink/75">{inline(line)}</p>);
   });
