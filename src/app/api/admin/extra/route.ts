@@ -12,7 +12,7 @@ const slugify = (s: string) =>
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const [brands, pages, paymentMethods, coupons, texts] = await Promise.all([
-    rows(sql`SELECT * FROM brands ORDER BY position, id`),
+    rows(sql`SELECT b.*, (SELECT count(*)::int FROM products p WHERE p.brand_handle = b.slug) AS products_count FROM brands b ORDER BY b.position, b.id`),
     rows(sql`SELECT * FROM pages ORDER BY id`),
     rows(sql`SELECT * FROM payment_methods ORDER BY position, id`),
     rows(sql`SELECT * FROM coupons ORDER BY id`),
@@ -40,9 +40,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
   if (entity === "brands") {
-    const slug = data.slug || slugify(data.name || "");
-    if (id) await db.execute(sql`UPDATE brands SET name=${data.name}, slug=${slug}, image=${data.image||""}, description=${data.description||""}, position=${Number(data.position)||0} WHERE id=${Number(id)}`);
-    else await db.execute(sql`INSERT INTO brands (name, slug, image, description, position) VALUES (${data.name}, ${slug}, ${data.image||""}, ${data.description||""}, ${Number(data.position)||0})`);
+    if (id) {
+      const found = await rows(sql`SELECT slug FROM brands WHERE id = ${Number(id)} LIMIT 1`);
+      const slug = found[0]?.slug || slugify(data.name || "");
+      await db.execute(sql`UPDATE brands SET name=${data.name}, image=${data.image||""}, description=${data.description||""}, position=${Number(data.position)||0}, active=${data.active!==false} WHERE id=${Number(id)}`);
+      await db.execute(sql`UPDATE products SET brand=${data.name} WHERE brand_handle=${slug}`);
+      await db.execute(sql`UPDATE collections SET title=${data.name}, image=${data.image||null}, description=${data.description||""}, position=${Number(data.position)||0} WHERE handle=${slug}`);
+    } else {
+      const slug = data.slug || slugify(data.name || "");
+      await db.execute(sql`INSERT INTO brands (name, slug, image, description, position, active) VALUES (${data.name}, ${slug}, ${data.image||""}, ${data.description||""}, ${Number(data.position)||0}, ${data.active!==false}) ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name, image=EXCLUDED.image, description=EXCLUDED.description, position=EXCLUDED.position, active=EXCLUDED.active`);
+      await db.execute(sql`INSERT INTO collections (handle, title, description, image, is_brand, position) VALUES (${slug}, ${data.name}, ${data.description||""}, ${data.image||null}, true, ${Number(data.position)||0}) ON CONFLICT (handle) DO UPDATE SET title=EXCLUDED.title, description=EXCLUDED.description, image=EXCLUDED.image, is_brand=true, position=EXCLUDED.position`);
+    }
   }
   if (entity === "pages") {
     const slug = data.slug || slugify(data.title || "");
