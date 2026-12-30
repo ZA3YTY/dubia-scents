@@ -1,4 +1,4 @@
-import { Facebook, Globe, Instagram, Music2 } from "lucide-react";
+import { Camera, Globe, Music2, ThumbsUp } from "lucide-react";
 
 const linkCls = "font-semibold text-gold underline decoration-gold/40 underline-offset-4 hover:decoration-gold";
 
@@ -30,8 +30,8 @@ function inline(text: string) {
 
 function platformIcon(label: string, url: string) {
   const s = `${label} ${url}`.toLowerCase();
-  if (s.includes("instagram") || label.includes("إنستغرام")) return <Instagram size={22} />;
-  if (s.includes("facebook") || label.includes("فيسبوك")) return <Facebook size={22} />;
+  if (s.includes("instagram") || label.includes("إنستغرام")) return <Camera size={22} />;
+  if (s.includes("facebook") || label.includes("فيسبوك")) return <ThumbsUp size={22} />;
   if (s.includes("tiktok") || label.includes("تيك")) return <Music2 size={22} />;
   return <Globe size={22} />;
 }
