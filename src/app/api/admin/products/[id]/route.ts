@@ -30,6 +30,11 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
   }
   const updated = await db.update(products).set(data).where(eq(products.id, id)).returning();
   if (!updated.length) return NextResponse.json({ message: "المنتج غير موجود" }, { status: 404 });
+  if (data.brandHandle) {
+    await db.execute(sql`INSERT INTO collections (handle, title, description, image, is_brand, position) SELECT slug, name, description, nullif(image, ''), true, position FROM brands WHERE slug = ${data.brandHandle} ON CONFLICT (handle) DO UPDATE SET title = EXCLUDED.title, is_brand = true`);
+    await db.execute(sql`DELETE FROM collection_products WHERE product_id = ${id} AND collection_handle IN (SELECT handle FROM collections WHERE coalesce(is_brand, false) = true)`);
+    await db.execute(sql`INSERT INTO collection_products (collection_handle, product_id, position) SELECT ${data.brandHandle}, ${id}, 0 WHERE EXISTS (SELECT 1 FROM collections WHERE handle = ${data.brandHandle}) ON CONFLICT DO NOTHING`);
+  }
   if (Array.isArray(body.collections)) {
     await db.execute(sql`DELETE FROM collection_products WHERE product_id = ${id} AND collection_handle IN (SELECT handle FROM collections WHERE coalesce(is_brand, false) = false)`);
     for (const [index, handle] of body.collections.filter(Boolean).entries()) {
