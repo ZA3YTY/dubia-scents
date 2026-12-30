@@ -15,6 +15,10 @@ export function ensureExtra() {
       await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code text NOT NULL DEFAULT ''`);
       await db.execute(sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount integer NOT NULL DEFAULT 0`);
       await db.execute(sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true`);
+      await db.execute(sql`ALTER TABLE brands ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true`);
+      await db.execute(sql`INSERT INTO brands (name, slug, image, description, position)
+        SELECT title, handle, coalesce(image, ''), description, position FROM collections WHERE is_brand = true
+        ON CONFLICT (slug) DO NOTHING`);
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
