@@ -10,13 +10,14 @@ const slugify = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-"
 
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  await rows(sql`UPDATE collections SET is_brand = true WHERE handle IN (SELECT slug FROM brands)`);
   const [brands, pages, paymentMethods, coupons, texts, collections] = await Promise.all([
     rows(sql`SELECT b.*, (SELECT count(*)::int FROM products p WHERE p.brand_handle = b.slug) AS products_count FROM brands b ORDER BY b.position, b.id`),
     rows(sql`SELECT * FROM pages ORDER BY id`),
     rows(sql`SELECT * FROM payment_methods ORDER BY position, id`),
     rows(sql`SELECT * FROM coupons ORDER BY id`),
     rows(sql`SELECT key, value FROM site_texts`),
-    rows(sql`SELECT handle, title FROM collections WHERE coalesce(is_brand, false) = false ORDER BY position, title`),
+    rows(sql`SELECT c.handle AS id, c.handle, c.title, c.description, c.image, c.position, (SELECT count(*)::int FROM collection_products cp WHERE cp.collection_handle = c.handle) AS products_count FROM collections c WHERE coalesce(c.is_brand, false) = false AND c.handle NOT IN (SELECT slug FROM brands) ORDER BY c.position, c.title`),
   ]);
   return NextResponse.json({ brands, pages, paymentMethods, coupons, collections, texts: Object.fromEntries(texts.map((t: any) => [t.key, t.value])) });
 }
@@ -30,6 +31,11 @@ export async function POST(req: Request) {
     for (const [key, value] of Object.entries(data)) {
       await db.execute(sql`INSERT INTO site_texts (key, value) VALUES (${key}, ${String(value)}) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
     }
+    return NextResponse.json({ ok: true });
+  }
+  if (entity === "collections") {
+    if (!id) return NextResponse.json({ error: "bad collection" }, { status: 400 });
+    await db.execute(sql`UPDATE collections SET title=${data.title}, description=${data.description || ""}, image=${data.image || null}, position=${Number(data.position) || 0} WHERE handle=${String(id)} AND coalesce(is_brand, false) = false`);
     return NextResponse.json({ ok: true });
   }
   const table = tables[entity];
