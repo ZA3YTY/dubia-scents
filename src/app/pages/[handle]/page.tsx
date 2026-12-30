@@ -1,22 +1,104 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ContentPageView } from "@/components/content-page";
-import { ContactPage } from "@/components/contact-page";
-import { getContentPageLive, pageTitlesAr } from "@/lib/pages";
+import { sql } from "drizzle-orm";
+import { rows } from "@/db/extra";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ handle: string }> };
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { handle } = await params;
-  return { title: pageTitlesAr[handle] ?? (await getContentPageLive(handle))?.title ?? "صفحة" };
+function inline(text: string) {
+  return text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith("**") && part.endsWith("**") ? (
+      <strong key={i} className="font-bold text-ink">{part.slice(2, -2)}</strong>
+    ) : (
+      <span key={i}>{part}</span>
+    )
+  );
 }
 
-export default async function Page({ params }: Props) {
+function Content({ text }: { text: string }) {
+  const lines = text.split("\n").map((l) => l.trim());
+  const blocks: React.ReactNode[] = [];
+  let list: string[] = [];
+  const flush = (key: string) => {
+    if (!list.length) return;
+    const items = list; list = [];
+    blocks.push(
+      <ul key={key} className="my-5 grid gap-3">
+        {items.map((item, i) => (
+          <li key={i} className="flex items-start gap-3 leading-8 text-ink/75">
+            <span className="mt-1 text-gold">✦</span>
+            <span>{inline(item)}</span>
+          </li>
+        ))}
+      </ul>
+    );
+  };
+  lines.forEach((line, i) => {
+    const key = `b${i}`;
+    if (!line) { flush(key); return; }
+    const img = line.match(/^!\[(.*?)\]\((.*?)\)$/) || line.match(/^\[صورة:\s*(.*?)\]$/);
+    if (img) {
+      flush(key);
+      const src = img[2] || img[1];
+      const alt = img[2] ? img[1] : "";
+      blocks.push(
+        <figure key={key} className="my-8 overflow-hidden border border-line bg-ivory">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt={alt} className="max-h-[480px] w-full object-cover" />
+          {alt && <figcaption className="px-4 py-3 text-center text-xs text-ink/55">{alt}</figcaption>}
+        </figure>
+      );
+      return;
+    }
+    if (line.startsWith("# ")) {
+      flush(key);
+      blocks.push(
+        <div key={key} className="mb-5 mt-12 first:mt-0">
+          <h2 className="font-display text-3xl font-semibold leading-snug">{inline(line.slice(2))}</h2>
+          <div className="mt-3 flex items-center gap-2">
+            <span className="h-px w-14 bg-gold" />
+            <span className="text-gold">✦</span>
+            <span className="h-px w-6 bg-gold/50" />
+          </div>
+        </div>
+      );
+      return;
+    }
+    if (line.startsWith("## ")) {
+      flush(key);
+      blocks.push(<h3 key={key} className="mb-3 mt-8 font-display text-xl font-semibold text-gold">{inline(line.slice(3))}</h3>);
+      return;
+    }
+    if (line.startsWith("- ") || line.startsWith("* ") || line.startsWith("✦ ")) { list.push(line.slice(2)); return; }
+    flush(key);
+    blocks.push(<p key={key} className="my-4 text-[17px] leading-9 text-ink/75">{inline(line)}</p>);
+  });
+  flush("end");
+  return <div>{blocks}</div>;
+}
+
+export default async function Page({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
-  if (handle === "contact") return <ContactPage />;
-  const page = await getContentPageLive(handle);
+  const found = await rows(sql`SELECT * FROM pages WHERE slug = ${handle} AND published = true LIMIT 1`).catch(() => []);
+  const page = found[0];
   if (!page) notFound();
-  return <ContentPageView page={page} />;
+  return (
+    <main className="bg-ivory/60">
+      <section className="border-b border-line bg-paper">
+        <div className="container-ds py-14 text-center md:py-20">
+          <p className="text-xs font-bold tracking-[0.35em] text-gold">DUBAI SCENTS</p>
+          <h1 className="mt-4 font-display text-4xl font-semibold md:text-5xl">{page.title}</h1>
+          <div className="mt-6 flex items-center justify-center gap-2">
+            <span className="h-px w-16 bg-gold" />
+            <span className="text-gold">✦</span>
+            <span className="h-px w-16 bg-gold" />
+          </div>
+        </div>
+      </section>
+      <section className="container-ds py-10 md:py-14">
+        <article className="mx-auto max-w-3xl border border-line bg-paper px-6 py-10 shadow-sm md:px-12 md:py-14">
+          <Content text={page.content || ""} />
+        </article>
+      </section>
+    </main>
+  );
 }
