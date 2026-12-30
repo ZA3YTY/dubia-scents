@@ -1,5 +1,6 @@
+import { sql } from "drizzle-orm";
 import pagesData from '../../data/pages.json';
-import { supabaseAdmin } from '@/lib/supabase/server';
+import { rows } from "@/db/extra";
 
 export type ContentPage = { handle: string; title: string; body: string; kind: "page" | "policy" };
 
@@ -27,7 +28,8 @@ export function getContentPage(handle: string, kind?: "page" | "policy") {
 
 export async function getContentPageLive(handle: string, kind?: "page" | "policy"): Promise<ContentPage | null> {
   try {
-    const { data } = await supabaseAdmin.from('pages').select('slug,title,content').eq('slug', handle).eq('published', true).maybeSingle();
+    const found = await rows(sql`SELECT slug, title, content FROM pages WHERE slug = ${handle} AND published = true LIMIT 1`);
+    const data = found[0];
     if (data?.content) {
       const raw = String(data.content);
       const body = raw.includes('<') ? raw : raw.split(/\n+/).filter(Boolean).map((l) => `<p>${l}</p>`).join('');
