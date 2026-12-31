@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   Banknote,
   ExternalLink,
+  Eye,
   EyeOff,
   LayoutGrid,
   List,
@@ -74,33 +75,21 @@ export function AdminDashboard({ data }: { data: DashboardData }) {
           </h1>
         </div>
         <div className="flex gap-2">
-          <Link
-            href="/"
-            target="_blank"
-            className="btn-outline min-h-10 px-4 text-xs"
-          >
-            <ExternalLink size={14} /> عرض المتجر
+          <Link href="/" target="_blank" className="btn-outline min-h-11 px-5 text-sm">
+            <ExternalLink size={16} /> عرض المتجر
           </Link>
           <button
             onClick={logout}
-            className="btn-outline min-h-10 border-red-200 px-4 text-xs text-red-700 hover:border-red-700 hover:bg-red-700"
+            className="btn-outline min-h-11 border-red-200 px-5 text-sm text-red-700 hover:border-red-700 hover:bg-red-700"
           >
-            <LogOut size={14} /> خروج
+            <LogOut size={16} /> خروج
           </button>
         </div>
       </div>
 
       <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat
-          icon={ShoppingCart}
-          label="إجمالي الطلبات"
-          value={String(data.totalOrders)}
-        />
-        <Stat
-          icon={Banknote}
-          label="المبيعات"
-          value={formatPrice(data.revenue)}
-        />
+        <Stat icon={ShoppingCart} label="إجمالي الطلبات" value={String(data.totalOrders)} />
+        <Stat icon={Banknote} label="المبيعات" value={formatPrice(data.revenue)} />
         <Stat
           icon={Package}
           label="طلبات بانتظار التأكيد"
@@ -126,7 +115,7 @@ export function AdminDashboard({ data }: { data: DashboardData }) {
             key={key}
             onClick={() => setTab(key)}
             className={cn(
-              "-mb-px border-b-2 px-5 py-3 text-sm font-semibold transition",
+              "-mb-px border-b-2 px-6 py-3.5 text-base font-semibold transition",
               tab === key
                 ? "border-gold text-gold"
                 : "border-transparent text-ink/50 hover:text-ink"
@@ -138,11 +127,7 @@ export function AdminDashboard({ data }: { data: DashboardData }) {
       </div>
 
       <div className="pt-6">
-        {tab === "orders" ? (
-          <OrdersPanel orders={data.orders} />
-        ) : (
-          <ProductsPanel />
-        )}
+        {tab === "orders" ? <OrdersPanel orders={data.orders} /> : <ProductsPanel />}
       </div>
     </div>
   );
@@ -210,7 +195,7 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
             key={key}
             onClick={() => setFilter(key)}
             className={cn(
-              "border px-3 py-1.5 text-xs",
+              "min-h-10 border px-4 text-sm",
               filter === key
                 ? "border-forest bg-forest text-white"
                 : "border-line bg-paper hover:border-gold"
@@ -252,7 +237,7 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
                     value={status}
                     disabled={saving === order.id}
                     onChange={(e) => updateStatus(order.id, e.target.value)}
-                    className="border border-line bg-white px-3 py-2 text-xs outline-none focus:border-gold"
+                    className="min-h-11 border border-line bg-white px-3 text-sm outline-none focus:border-gold"
                   >
                     {Object.entries(orderStatusLabels).map(([key, value]) => (
                       <option key={key} value={key}>
@@ -261,7 +246,7 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
                     ))}
                   </select>
                   {saving === order.id && (
-                    <LoaderCircle className="animate-spin text-gold" size={16} />
+                    <LoaderCircle className="animate-spin text-gold" size={18} />
                   )}
                   <a
                     href={customerWhatsApp(
@@ -270,12 +255,12 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn-primary btn-whatsapp min-h-9 px-3 text-xs"
+                    className="btn-primary btn-whatsapp min-h-11 px-4 text-sm"
                   >
-                    <WhatsAppIcon size={15} /> مراسلة العميل
+                    <WhatsAppIcon size={17} /> مراسلة العميل
                   </a>
-                  <a href={`tel:${order.phone}`} className="btn-outline min-h-9 px-3 text-xs">
-                    <Phone size={14} /> اتصال
+                  <a href={`tel:${order.phone}`} className="btn-outline min-h-11 px-4 text-sm">
+                    <Phone size={16} /> اتصال
                   </a>
                 </div>
               </div>
@@ -296,7 +281,7 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
                   <ul className="mt-2 space-y-0.5">
                     {order.items.map((item) => (
                       <li key={item.id} dir="auto">
-                        • {item.productName} — {item.size} × {item.quantity} ={" "}
+                        - {item.productName} — {item.size} × {item.quantity} ={" "}
                         {formatPrice(item.price * item.quantity)}
                       </li>
                     ))}
@@ -315,9 +300,7 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
         })}
 
         {!visible.length && (
-          <p className="py-10 text-center text-sm text-ink/45">
-            لا توجد طلبات بهذه الحالة.
-          </p>
+          <p className="py-10 text-center text-sm text-ink/45">لا توجد طلبات بهذه الحالة.</p>
         )}
       </div>
     </div>
@@ -352,14 +335,16 @@ function ProductsPanel() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [view, setView] = useState<"grid" | "list">("grid");
-  const [result, setResult] = useState<{
-    products: Product[];
-    total: number;
-    pages: number;
-  }>({ products: [], total: 0, pages: 1 });
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "hidden">("all");
+  const [result, setResult] = useState<{ products: Product[]; total: number; pages: number }>({
+    products: [],
+    total: 0,
+    pages: 1,
+  });
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Product | "new" | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
+  const [toggling, setToggling] = useState<number | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem("admin-products-view");
@@ -372,7 +357,9 @@ function ProductsPanel() {
   }
 
   const load = useCallback(() => {
-    return fetch(`/api/admin/products?q=${encodeURIComponent(search)}&page=${page}`)
+    return fetch(
+      `/api/admin/products?q=${encodeURIComponent(search)}&page=${page}&status=${statusFilter}`
+    )
       .then((r) => r.json())
       .then((data) => {
         setResult({
@@ -382,11 +369,22 @@ function ProductsPanel() {
         });
         setLoading(false);
       });
-  }, [search, page]);
+  }, [search, page, statusFilter]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  const visibleProducts = result.products.filter((product) =>
+    statusFilter === "all"
+      ? true
+      : statusFilter === "active"
+        ? product.active
+        : !product.active
+  );
+
+  const activeCount = result.products.filter((p) => p.active).length;
+  const hiddenCount = result.products.filter((p) => !p.active).length;
 
   async function remove(product: Product) {
     if (!window.confirm(`حذف ${product.name} نهائيًا؟`)) return;
@@ -396,25 +394,87 @@ function ProductsPanel() {
     load();
   }
 
+  async function toggleActive(product: Product) {
+    setToggling(product.id);
+    const payload = {
+      name: product.name,
+      brand: product.brand,
+      price: String(product.price),
+      compareAt: product.compareAt ? String(product.compareAt) : null,
+      stock: String(product.stock),
+      size: product.size,
+      category: product.category,
+      gender: product.gender,
+      image: product.image,
+      secondaryImage: product.secondaryImage ?? "",
+      notes: product.notes.join("، "),
+      description: product.description || undefined,
+      featured: product.featured,
+      bestseller: product.bestseller,
+      isNew: product.isNew,
+      isDeal: product.isDeal,
+      active: !product.active,
+      collections: (product as any).collections ?? [],
+    };
+    const response = await fetch(`/api/admin/products/${product.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    setToggling(null);
+    if (response.ok) {
+      setResult((current) => ({
+        ...current,
+        products: current.products.map((p) =>
+          p.id === product.id ? { ...p, active: !product.active } : p
+        ),
+      }));
+    } else {
+      window.alert("تعذر تغيير حالة المنتج، جرّب تاني");
+    }
+  }
+
   const actions = (product: Product) => (
-    <div className="flex gap-1">
+    <div className="flex gap-1.5">
+      <button
+        onClick={() => toggleActive(product)}
+        disabled={toggling === product.id}
+        title={product.active ? "إخفاء المنتج" : "إظهار المنتج"}
+        className={cn(
+          "grid size-11 place-items-center border shadow-sm",
+          product.active
+            ? "border-line bg-paper text-ink/70 hover:border-red-600 hover:bg-red-600 hover:text-white"
+            : "border-red-600 bg-red-600 text-white hover:border-green-700 hover:bg-green-700"
+        )}
+        aria-label={product.active ? "إخفاء" : "إظهار"}
+      >
+        {toggling === product.id ? (
+          <LoaderCircle className="animate-spin" size={19} />
+        ) : product.active ? (
+          <Eye size={19} />
+        ) : (
+          <EyeOff size={19} />
+        )}
+      </button>
       <button
         onClick={() => setEditing(product)}
-        className="grid size-8 place-items-center border border-line bg-paper hover:border-gold hover:text-gold"
+        title="تعديل"
+        className="grid size-11 place-items-center border border-line bg-paper shadow-sm hover:border-gold hover:text-gold"
         aria-label="تعديل"
       >
-        <Pencil size={14} />
+        <Pencil size={19} />
       </button>
       <button
         onClick={() => remove(product)}
         disabled={deleting === product.id}
-        className="grid size-8 place-items-center border border-line bg-paper text-red-700 hover:border-red-700"
+        title="حذف"
+        className="grid size-11 place-items-center border border-line bg-paper text-red-700 shadow-sm hover:border-red-700 hover:bg-red-700 hover:text-white"
         aria-label="حذف"
       >
         {deleting === product.id ? (
-          <LoaderCircle className="animate-spin" size={14} />
+          <LoaderCircle className="animate-spin" size={19} />
         ) : (
-          <Trash2 size={14} />
+          <Trash2 size={19} />
         )}
       </button>
     </div>
@@ -436,7 +496,7 @@ function ProductsPanel() {
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -446,19 +506,16 @@ function ProductsPanel() {
           }}
           className="relative w-full max-w-xs"
         >
-          <Search
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-ink/35"
-            size={15}
-          />
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-ink/35" size={17} />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="field py-2.5 pr-9 text-xs"
+            className="field py-3 pr-10 text-sm"
             placeholder="ابحث بالاسم أو الماركة ثم Enter…"
           />
         </form>
 
-        <p className="text-xs text-ink/50">
+        <p className="text-sm text-ink/50">
           {loading ? "جارٍ التحميل…" : `${result.total} منتج`}
         </p>
 
@@ -467,40 +524,64 @@ function ProductsPanel() {
             <button
               onClick={() => changeView("grid")}
               className={cn(
-                "flex min-h-10 items-center gap-1.5 px-3 text-xs font-semibold",
+                "flex min-h-11 items-center gap-1.5 px-4 text-sm font-semibold",
                 view === "grid" ? "bg-forest text-white" : "text-ink/55 hover:text-ink"
               )}
             >
-              <LayoutGrid size={15} /> شبكة
+              <LayoutGrid size={17} /> شبكة
             </button>
             <button
               onClick={() => changeView("list")}
               className={cn(
-                "flex min-h-10 items-center gap-1.5 px-3 text-xs font-semibold",
+                "flex min-h-11 items-center gap-1.5 px-4 text-sm font-semibold",
                 view === "list" ? "bg-forest text-white" : "text-ink/55 hover:text-ink"
               )}
             >
-              <List size={15} /> قائمة
+              <List size={17} /> قائمة
             </button>
           </div>
-          <button
-            onClick={() => setEditing("new")}
-            className="btn-primary min-h-10 px-5 text-xs"
-          >
-            <Plus size={15} /> إضافة منتج
+          <button onClick={() => setEditing("new")} className="btn-primary min-h-11 px-6 text-sm">
+            <Plus size={17} /> إضافة منتج
           </button>
         </div>
       </div>
 
+      <div className="mb-5 flex flex-wrap gap-2">
+        {(
+          [
+            ["all", `الكل (${result.products.length})`],
+            ["active", `الظاهر (${activeCount})`],
+            ["hidden", `المخفي (${hiddenCount})`],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            onClick={() => {
+              setStatusFilter(key);
+              setPage(1);
+            }}
+            className={cn(
+              "flex min-h-11 items-center gap-2 border px-5 text-sm font-semibold",
+              statusFilter === key
+                ? key === "hidden"
+                  ? "border-red-600 bg-red-600 text-white"
+                  : "border-forest bg-forest text-white"
+                : "border-line bg-paper hover:border-gold"
+            )}
+          >
+            {key === "active" && <Eye size={16} />}
+            {key === "hidden" && <EyeOff size={16} />}
+            {label}
+          </button>
+        ))}
+      </div>
+
       {view === "grid" ? (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-          {result.products.map((product) => (
+          {visibleProducts.map((product) => (
             <article
               key={product.id}
-              className={cn(
-                "border bg-paper",
-                product.active ? "border-line" : "border-red-300"
-              )}
+              className={cn("border bg-paper", product.active ? "border-line" : "border-red-300")}
             >
               <div className="relative aspect-square border-b border-line bg-white">
                 <Image
@@ -508,14 +589,11 @@ function ProductsPanel() {
                   alt={product.name}
                   fill
                   sizes="(max-width: 768px) 50vw, 25vw"
-                  className={cn(
-                    "object-contain p-4",
-                    !product.active && "opacity-40 grayscale"
-                  )}
+                  className={cn("object-contain p-4", !product.active && "opacity-40 grayscale")}
                 />
                 <div className="absolute left-2 top-2">{actions(product)}</div>
                 {!product.active && (
-                  <span className="absolute right-2 top-2 flex items-center gap-1 bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white shadow">
+                  <span className="absolute bottom-2 right-2 flex items-center gap-1 bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white shadow">
                     <EyeOff size={13} /> مخفي
                   </span>
                 )}
@@ -531,14 +609,10 @@ function ProductsPanel() {
                   >
                     {product.name}
                   </Link>
-                  <p className="font-brand mt-0.5 text-[10px] text-gold">
-                    {product.brand}
-                  </p>
+                  <p className="font-brand mt-0.5 text-[10px] text-gold">{product.brand}</p>
                 </div>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-forest">
-                    {formatPrice(product.price)}
-                  </span>
+                  <span className="font-bold text-forest">{formatPrice(product.price)}</span>
                   {product.compareAt ? (
                     <span className="text-ink/45 line-through">
                       {formatPrice(product.compareAt)}
@@ -565,9 +639,13 @@ function ProductsPanel() {
             </article>
           ))}
 
-          {!loading && !result.products.length && (
+          {!loading && !visibleProducts.length && (
             <p className="col-span-full border border-dashed border-line bg-paper p-12 text-center text-sm text-ink/50">
-              لا توجد منتجات.
+              {statusFilter === "hidden"
+                ? "لا توجد منتجات مخفية في الصفحة دي."
+                : statusFilter === "active"
+                  ? "لا توجد منتجات ظاهرة في الصفحة دي."
+                  : "لا توجد منتجات."}
             </p>
           )}
         </div>
@@ -585,22 +663,19 @@ function ProductsPanel() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {result.products.map((product) => (
+              {visibleProducts.map((product) => (
                 <tr
                   key={product.id}
-                  className={cn(
-                    "hover:bg-ivory/50",
-                    !product.active && "bg-red-50/60"
-                  )}
+                  className={cn("hover:bg-ivory/50", !product.active && "bg-red-50/60")}
                 >
                   <td className="p-3">
                     <div className="flex items-center gap-3">
-                      <span className="relative size-12 shrink-0 border border-line bg-white">
+                      <span className="relative size-14 shrink-0 border border-line bg-white">
                         <Image
                           src={product.image}
                           alt=""
                           fill
-                          sizes="48px"
+                          sizes="56px"
                           className={cn(
                             "object-contain p-0.5",
                             !product.active && "opacity-40 grayscale"
@@ -621,9 +696,7 @@ function ProductsPanel() {
                         >
                           {product.name}
                         </Link>
-                        <p className="font-brand mt-0.5 text-[10px] text-gold">
-                          {product.brand}
-                        </p>
+                        <p className="font-brand mt-0.5 text-[10px] text-gold">{product.brand}</p>
                       </div>
                     </div>
                   </td>
@@ -653,18 +726,25 @@ function ProductsPanel() {
               ))}
             </tbody>
           </table>
+          {!loading && !visibleProducts.length && (
+            <p className="p-12 text-center text-sm text-ink/50">
+              {statusFilter === "hidden"
+                ? "لا توجد منتجات مخفية في الصفحة دي."
+                : "لا توجد منتجات."}
+            </p>
+          )}
         </div>
       )}
 
       {result.pages > 1 && (
-        <div className="mt-5 flex items-center justify-center gap-3 text-xs">
+        <div className="mt-5 flex items-center justify-center gap-3 text-sm">
           <button
             disabled={page <= 1}
             onClick={() => {
               setLoading(true);
               setPage(page - 1);
             }}
-            className="btn-outline min-h-9 px-4 text-xs disabled:opacity-40"
+            className="btn-outline min-h-11 px-5 text-sm disabled:opacity-40"
           >
             السابق
           </button>
@@ -677,7 +757,7 @@ function ProductsPanel() {
               setLoading(true);
               setPage(page + 1);
             }}
-            className="btn-outline min-h-9 px-4 text-xs disabled:opacity-40"
+            className="btn-outline min-h-11 px-5 text-sm disabled:opacity-40"
           >
             التالي
           </button>
@@ -736,9 +816,7 @@ function ProductModal({
       : emptyForm
   );
   const [brands, setBrands] = useState<Array<{ name: string }>>([]);
-  const [collections, setCollections] = useState<
-    Array<{ handle: string; title: string }>
-  >([]);
+  const [collections, setCollections] = useState<Array<{ handle: string; title: string }>>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -798,10 +876,10 @@ function ProductModal({
           <button
             type="button"
             onClick={onClose}
-            className="grid size-9 place-items-center rounded-full hover:bg-ivory"
+            className="grid size-11 place-items-center rounded-full hover:bg-ivory"
             aria-label="إغلاق"
           >
-            <X size={19} />
+            <X size={22} />
           </button>
         </div>
 
@@ -840,10 +918,7 @@ function ProductModal({
             <Field label="يظهر في صفحات">
               <div className="flex flex-wrap gap-3 border border-line bg-white p-3">
                 {collections.map((c) => (
-                  <label
-                    key={c.handle}
-                    className="flex cursor-pointer items-center gap-2 text-xs"
-                  >
+                  <label key={c.handle} className="flex cursor-pointer items-center gap-2 text-xs">
                     <input
                       type="checkbox"
                       checked={form.collections.includes(c.handle)}
@@ -963,13 +1038,7 @@ function ProductModal({
 
           {form.image && /^(https:\/\/|\/)/.test(form.image) && (
             <div className="relative size-24 border border-line bg-white sm:col-span-2">
-              <Image
-                src={form.image}
-                alt="معاينة"
-                fill
-                sizes="96px"
-                className="object-contain p-1"
-              />
+              <Image src={form.image} alt="معاينة" fill sizes="96px" className="object-contain p-1" />
             </div>
           )}
 
@@ -1004,15 +1073,12 @@ function ProductModal({
                 ["active", "ظاهر في المتجر"],
               ] as const
             ).map(([key, label]) => (
-              <label
-                key={key}
-                className="flex cursor-pointer items-center gap-2 text-xs"
-              >
+              <label key={key} className="flex cursor-pointer items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   checked={form[key]}
                   onChange={(e) => set(key, e.target.checked)}
-                  className="size-4 accent-[#b8754d]"
+                  className="size-5 accent-[#b8754d]"
                 />
                 {label}
               </label>
@@ -1021,24 +1087,17 @@ function ProductModal({
         </div>
 
         {error && (
-          <p
-            className="mx-6 mb-2 border border-red-200 bg-red-50 p-3 text-xs text-red-700"
-            role="alert"
-          >
+          <p className="mx-6 mb-2 border border-red-200 bg-red-50 p-3 text-xs text-red-700" role="alert">
             {error}
           </p>
         )}
 
         <div className="flex justify-end gap-2 border-t border-line px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-outline min-h-10 px-5 text-xs"
-          >
+          <button type="button" onClick={onClose} className="btn-outline min-h-11 px-6 text-sm">
             إلغاء
           </button>
-          <button disabled={saving} className="btn-primary min-h-10 px-6 text-xs">
-            {saving ? <LoaderCircle className="animate-spin" size={16} /> : "حفظ"}
+          <button disabled={saving} className="btn-primary min-h-11 px-8 text-sm">
+            {saving ? <LoaderCircle className="animate-spin" size={18} /> : "حفظ"}
           </button>
         </div>
       </form>
@@ -1046,13 +1105,7 @@ function ProductModal({
   );
 }
 
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block text-xs font-medium">
       {label}
