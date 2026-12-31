@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { LoaderCircle, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 
 type Item = Record<string, any>;
 
@@ -63,6 +71,10 @@ export function AdminExtra() {
   const [data, setData] = useState<any>(null);
   const [editing, setEditing] = useState<Item | "new" | null>(null);
   const [error, setError] = useState("");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "active" | "hidden"
+  >("all");
+  const [toggling, setToggling] = useState<any>(null);
 
   const load = useCallback(() => {
     fetch("/api/admin/extra")
@@ -95,7 +107,76 @@ export function AdminExtra() {
     await post({ entity: tab, action: "delete", id: item.id });
   }
 
-  const items: Item[] = data?.[tab] ?? [];
+  async function toggleActive(item: Item) {
+    setToggling(item.id);
+    const form: Item = {};
+    for (const [key, , kind] of FIELDS[tab]) {
+      form[key] =
+        item[key] ?? (kind === "check" ? true : kind === "number" ? 0 : "");
+    }
+    form.active = !item.active;
+    await post({ entity: tab, id: item.id, data: form });
+    setToggling(null);
+  }
+
+  const allItems: Item[] = data?.[tab] ?? [];
+  const items: Item[] =
+    tab === "brands"
+      ? allItems.filter((item) =>
+          statusFilter === "all"
+            ? true
+            : statusFilter === "active"
+              ? item.active
+              : !item.active
+        )
+      : allItems;
+
+  const activeCount = allItems.filter((item) => item.active).length;
+  const hiddenCount = allItems.filter((item) => !item.active).length;
+
+  const actions = (item: Item, showDelete = true) => (
+    <div className="flex shrink-0 gap-1.5">
+      {tab === "brands" && (
+        <button
+          onClick={() => toggleActive(item)}
+          disabled={toggling === item.id}
+          title={item.active ? "إخفاء الماركة" : "إظهار الماركة"}
+          className={
+            item.active
+              ? "grid size-11 place-items-center border border-line bg-paper text-ink/70 shadow-sm hover:border-red-600 hover:bg-red-600 hover:text-white"
+              : "grid size-11 place-items-center border border-red-600 bg-red-600 text-white shadow-sm hover:border-green-700 hover:bg-green-700"
+          }
+          aria-label={item.active ? "إخفاء" : "إظهار"}
+        >
+          {toggling === item.id ? (
+            <LoaderCircle className="animate-spin" size={19} />
+          ) : item.active ? (
+            <Eye size={19} />
+          ) : (
+            <EyeOff size={19} />
+          )}
+        </button>
+      )}
+      <button
+        onClick={() => setEditing(item)}
+        title="تعديل"
+        className="grid size-11 place-items-center border border-line bg-paper shadow-sm hover:border-gold hover:text-gold"
+        aria-label="تعديل"
+      >
+        <Pencil size={19} />
+      </button>
+      {showDelete && (
+        <button
+          onClick={() => remove(item)}
+          title="حذف"
+          className="grid size-11 place-items-center border border-line bg-paper text-red-700 shadow-sm hover:border-red-700 hover:bg-red-700 hover:text-white"
+          aria-label="حذف"
+        >
+          <Trash2 size={19} />
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <div className="container-ds pb-16">
@@ -105,11 +186,14 @@ export function AdminExtra() {
         {TABS.map(([key, label]) => (
           <button
             key={key}
-            onClick={() => setTab(key)}
-            className={`-mb-px border-b-2 px-4 py-3 text-sm font-semibold ${
+            onClick={() => {
+              setTab(key);
+              setStatusFilter("all");
+            }}
+            className={`-mb-px border-b-2 px-5 py-3.5 text-base font-semibold ${
               tab === key
                 ? "border-gold text-gold"
-                : "border-transparent text-ink/50"
+                : "border-transparent text-ink/50 hover:text-ink"
             }`}
           >
             {label}
@@ -125,37 +209,73 @@ export function AdminExtra() {
 
       {!data && !error && (
         <p className="mt-6 flex items-center gap-2 text-sm text-ink/50">
-          <LoaderCircle className="animate-spin" size={16} /> جارٍ التحميل…
+          <LoaderCircle className="animate-spin" size={18} /> جارٍ التحميل…
         </p>
       )}
 
       {data && tab !== "texts" && (
         <div className="pt-6">
+          {tab === "brands" && (
+            <div className="mb-5 flex flex-wrap gap-2">
+              {(
+                [
+                  ["all", `الكل (${allItems.length})`],
+                  ["active", `الظاهرة (${activeCount})`],
+                  ["hidden", `المخفية (${hiddenCount})`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  onClick={() => setStatusFilter(key)}
+                  className={`flex min-h-11 items-center gap-2 border px-5 text-sm font-semibold ${
+                    statusFilter === key
+                      ? key === "hidden"
+                        ? "border-red-600 bg-red-600 text-white"
+                        : "border-forest bg-forest text-white"
+                      : "border-line bg-paper hover:border-gold"
+                  }`}
+                >
+                  {key === "active" && <Eye size={16} />}
+                  {key === "hidden" && <EyeOff size={16} />}
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
           {tab !== "collections" && (
             <button
               onClick={() => setEditing("new")}
-              className="btn-primary min-h-10 px-5 text-xs"
+              className="btn-primary min-h-11 px-6 text-sm"
             >
-              <Plus size={15} /> إضافة جديد
+              <Plus size={17} /> إضافة جديد
             </button>
           )}
 
           {tab === "brands" ? (
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {items.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center gap-3 border border-line bg-paper p-3 text-sm"
+                  className={`relative flex items-center gap-3 border bg-paper p-3 text-sm ${
+                    item.active ? "border-line" : "border-red-300"
+                  }`}
                 >
                   {item.image ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={item.image}
                       alt={item.name ?? ""}
-                      className="size-14 shrink-0 border border-line bg-white object-contain p-1"
+                      className={`size-16 shrink-0 border border-line bg-white object-contain p-1 ${
+                        !item.active ? "opacity-40 grayscale" : ""
+                      }`}
                     />
                   ) : (
-                    <span className="grid size-14 shrink-0 place-items-center border border-line bg-ivory text-[10px] text-ink/40">
+                    <span
+                      className={`grid size-16 shrink-0 place-items-center border border-line bg-ivory text-[10px] text-ink/40 ${
+                        !item.active ? "opacity-40 grayscale" : ""
+                      }`}
+                    >
                       بدون صورة
                     </span>
                   )}
@@ -164,33 +284,27 @@ export function AdminExtra() {
                     <p className="truncate font-semibold" dir="auto">
                       {item.name}
                     </p>
-                    <p className="mt-0.5 text-xs text-ink/50">
-                      {item.active ? "ظاهرة في المتجر" : "مخفية"}
-                    </p>
-                  </div>
-
-                  <div className="flex shrink-0 flex-col gap-1">
-                    <button
-                      onClick={() => setEditing(item)}
-                      className="grid size-8 place-items-center border border-line hover:border-gold hover:text-gold"
-                      aria-label="تعديل"
-                    >
-                      <Pencil size={14} />
-                    </button>
-                    <button
-                      onClick={() => remove(item)}
-                      className="grid size-8 place-items-center border border-line text-red-700 hover:border-red-700"
-                      aria-label="حذف"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {item.active ? (
+                      <p className="mt-1 text-xs text-green-700">
+                        ظاهرة في المتجر
+                      </p>
+                    ) : (
+                      <span className="mt-1 inline-flex items-center gap-1 bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                        <EyeOff size={12} /> مخفية
+                      </span>
+                    )}
+                    <div className="mt-2">{actions(item)}</div>
                   </div>
                 </div>
               ))}
 
               {!items.length && (
-                <p className="col-span-full border border-line bg-paper p-8 text-center text-sm text-ink/45">
-                  لا يوجد شيء هنا بعد.
+                <p className="col-span-full border border-dashed border-line bg-paper p-12 text-center text-sm text-ink/45">
+                  {statusFilter === "hidden"
+                    ? "لا توجد ماركات مخفية."
+                    : statusFilter === "active"
+                      ? "لا توجد ماركات ظاهرة."
+                      : "لا يوجد شيء هنا بعد."}
                 </p>
               )}
             </div>
@@ -215,24 +329,7 @@ export function AdminExtra() {
                             : "")}
                     </p>
                   </div>
-                  <div className="flex gap-1">
-                    <button
-                      onClick={() => setEditing(item)}
-                      className="grid size-8 place-items-center border border-line hover:border-gold hover:text-gold"
-                      aria-label="تعديل"
-                    >
-                      <Pencil size={14} />
-                    </button>
-                    {tab !== "collections" && (
-                      <button
-                        onClick={() => remove(item)}
-                        className="grid size-8 place-items-center border border-line text-red-700 hover:border-red-700"
-                        aria-label="حذف"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </div>
+                  {actions(item, tab !== "collections")}
                 </div>
               ))}
 
@@ -319,10 +416,10 @@ function EditModal({
           <button
             type="button"
             onClick={onClose}
-            className="grid size-9 place-items-center rounded-full hover:bg-ivory"
+            className="grid size-11 place-items-center rounded-full hover:bg-ivory"
             aria-label="إغلاق"
           >
-            <X size={19} />
+            <X size={22} />
           </button>
         </div>
 
@@ -331,7 +428,7 @@ function EditModal({
             kind === "check" ? (
               <label
                 key={key}
-                className="flex cursor-pointer items-center gap-2 text-xs"
+                className="flex cursor-pointer items-center gap-2 text-sm"
               >
                 <input
                   type="checkbox"
@@ -339,7 +436,7 @@ function EditModal({
                   onChange={(e) =>
                     setForm({ ...form, [key]: e.target.checked })
                   }
-                  className="size-4 accent-[#b8754d]"
+                  className="size-5 accent-[#b8754d]"
                 />
                 {label}
               </label>
@@ -378,16 +475,16 @@ function EditModal({
           <button
             type="button"
             onClick={onClose}
-            className="btn-outline min-h-10 px-5 text-xs"
+            className="btn-outline min-h-11 px-6 text-sm"
           >
             إلغاء
           </button>
           <button
             disabled={saving}
-            className="btn-primary min-h-10 px-6 text-xs"
+            className="btn-primary min-h-11 px-8 text-sm"
           >
             {saving ? (
-              <LoaderCircle className="animate-spin" size={16} />
+              <LoaderCircle className="animate-spin" size={18} />
             ) : (
               "حفظ"
             )}
@@ -446,9 +543,9 @@ function TextsPanel({
               setNewKey("");
             }
           }}
-          className="btn-outline min-h-10 px-4 text-xs"
+          className="btn-outline min-h-11 px-5 text-sm"
         >
-          <Plus size={14} /> إضافة نص
+          <Plus size={16} /> إضافة نص
         </button>
         <button
           disabled={saving}
@@ -457,10 +554,10 @@ function TextsPanel({
             if (await onSave(form)) alert("اتحفظ ✅");
             setSaving(false);
           }}
-          className="btn-primary min-h-10 px-6 text-xs"
+          className="btn-primary min-h-11 px-8 text-sm"
         >
           {saving ? (
-            <LoaderCircle className="animate-spin" size={16} />
+            <LoaderCircle className="animate-spin" size={18} />
           ) : (
             "حفظ النصوص"
           )}
