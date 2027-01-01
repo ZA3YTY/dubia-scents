@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     description: "When scent becomes a masterpiece",
     images: [
       {
-        url: "/logo.png",
+        url: "/images/brand/logo-mark.png?v=2",
         width: 400,
         height: 400,
         alt: "Dubai Scents",
