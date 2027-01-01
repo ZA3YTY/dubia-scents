@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  ImagePlus,
   LayoutGrid,
   List,
   LoaderCircle,
@@ -24,17 +25,11 @@ import {
   X,
 } from "lucide-react";
 import type { Order, Product, orderItems } from "@/db/schema";
-import {
-  categoryLabels,
-  formatPrice,
-  genderLabels,
-  orderStatusLabels,
-} from "@/lib/format";
+import { categoryLabels, formatPrice, genderLabels, orderStatusLabels } from "@/lib/format";
 import { WhatsAppIcon } from "@/components/social-icons";
 import { cn } from "@/lib/utils";
 
 type AdminOrder = Order & { items: Array<typeof orderItems.$inferSelect> };
-
 type DashboardData = {
   totalOrders: number;
   revenue: number;
@@ -46,12 +41,20 @@ type DashboardData = {
 
 function customerWhatsApp(phone: string, text: string) {
   const digits = phone.replace(/\D/g, "");
-  const intl = digits.startsWith("0")
-    ? `2${digits}`
-    : digits.startsWith("20")
-      ? digits
-      : `20${digits}`;
+  const intl = digits.startsWith("0") ? `2${digits}` : digits.startsWith("20") ? digits : `20${digits}`;
   return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
+}
+
+async function fileToDataUrl(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const max = 1000;
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/webp", 0.9);
 }
 
 export function AdminDashboard({ data }: { data: DashboardData }) {
@@ -67,12 +70,8 @@ export function AdminDashboard({ data }: { data: DashboardData }) {
     <div className="container-ds py-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="font-brand text-[11px] font-semibold text-gold">
-            DUBAI SCENTS ADMIN
-          </p>
-          <h1 className="font-display mt-1 text-3xl font-semibold md:text-4xl">
-            لوحة الإدارة
-          </h1>
+          <p className="font-brand text-[11px] font-semibold text-gold">DUBAI SCENTS ADMIN</p>
+          <h1 className="font-display mt-1 text-3xl font-semibold md:text-4xl">لوحة الإدارة</h1>
         </div>
         <div className="flex gap-2">
           <Link href="/" target="_blank" className="btn-outline min-h-11 px-5 text-sm">
@@ -90,18 +89,8 @@ export function AdminDashboard({ data }: { data: DashboardData }) {
       <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat icon={ShoppingCart} label="إجمالي الطلبات" value={String(data.totalOrders)} />
         <Stat icon={Banknote} label="المبيعات" value={formatPrice(data.revenue)} />
-        <Stat
-          icon={Package}
-          label="طلبات بانتظار التأكيد"
-          value={String(data.pendingOrders)}
-          highlight={data.pendingOrders > 0}
-        />
-        <Stat
-          icon={AlertTriangle}
-          label="منتجات مخزونها منخفض"
-          value={`${data.lowStock} / ${data.productCount}`}
-          highlight={data.lowStock > 0}
-        />
+        <Stat icon={Package} label="طلبات بانتظار التأكيد" value={String(data.pendingOrders)} highlight={data.pendingOrders > 0} />
+        <Stat icon={AlertTriangle} label="منتجات مخزونها منخفض" value={`${data.lowStock} / ${data.productCount}`} highlight={data.lowStock > 0} />
       </div>
 
       <div className="mt-10 flex gap-2 border-b border-line">
@@ -116,9 +105,7 @@ export function AdminDashboard({ data }: { data: DashboardData }) {
             onClick={() => setTab(key)}
             className={cn(
               "-mb-px border-b-2 px-6 py-3.5 text-base font-semibold transition",
-              tab === key
-                ? "border-gold text-gold"
-                : "border-transparent text-ink/50 hover:text-ink"
+              tab === key ? "border-gold text-gold" : "border-transparent text-ink/50 hover:text-ink"
             )}
           >
             {label}
@@ -126,9 +113,7 @@ export function AdminDashboard({ data }: { data: DashboardData }) {
         ))}
       </div>
 
-      <div className="pt-6">
-        {tab === "orders" ? <OrdersPanel orders={data.orders} /> : <ProductsPanel />}
-      </div>
+      <div className="pt-6">{tab === "orders" ? <OrdersPanel orders={data.orders} /> : <ProductsPanel />}</div>
     </div>
   );
 }
@@ -159,9 +144,7 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
   const [saving, setSaving] = useState<string | null>(null);
   const [statuses, setStatuses] = useState<Record<string, string>>({});
 
-  const visible = orders.filter(
-    (order) => filter === "all" || (statuses[order.id] ?? order.status) === filter
-  );
+  const visible = orders.filter((order) => filter === "all" || (statuses[order.id] ?? order.status) === filter);
 
   async function updateStatus(id: string, status: string) {
     setSaving(id);
@@ -187,23 +170,20 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
   return (
     <div>
       <div className="mb-5 flex flex-wrap gap-2">
-        {[
-          ["all", "الكل"],
-          ...Object.entries(orderStatusLabels).map(([key, value]) => [key, value.label]),
-        ].map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setFilter(key)}
-            className={cn(
-              "min-h-10 border px-4 text-sm",
-              filter === key
-                ? "border-forest bg-forest text-white"
-                : "border-line bg-paper hover:border-gold"
-            )}
-          >
-            {label}
-          </button>
-        ))}
+        {[["all", "الكل"], ...Object.entries(orderStatusLabels).map(([key, value]) => [key, value.label])].map(
+          ([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setFilter(key)}
+              className={cn(
+                "min-h-10 border px-4 text-sm",
+                filter === key ? "border-forest bg-forest text-white" : "border-line bg-paper hover:border-gold"
+              )}
+            >
+              {label}
+            </button>
+          )
+        )}
       </div>
 
       <div className="space-y-4">
@@ -211,27 +191,20 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
           const status = statuses[order.id] ?? order.status;
           const info = orderStatusLabels[status] ?? orderStatusLabels.pending;
           const shortId = order.id.slice(0, 8).toUpperCase();
-
           return (
             <article key={order.id} className="border border-line bg-paper p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-3">
-                    <span className="font-latin text-sm font-bold" dir="ltr">
-                      #{shortId}
-                    </span>
-                    <span className={cn("px-2.5 py-1 text-[11px] font-semibold", info.className)}>
-                      {info.label}
-                    </span>
+                    <span className="font-latin text-sm font-bold" dir="ltr">#{shortId}</span>
+                    <span className={cn("px-2.5 py-1 text-[11px] font-semibold", info.className)}>{info.label}</span>
                   </div>
                   <p className="mt-1 text-[11px] text-ink/45">
-                    {new Intl.DateTimeFormat("ar-EG", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    }).format(new Date(order.createdAt))}
+                    {new Intl.DateTimeFormat("ar-EG", { dateStyle: "medium", timeStyle: "short" }).format(
+                      new Date(order.createdAt)
+                    )}
                   </p>
                 </div>
-
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={status}
@@ -240,14 +213,10 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
                     className="min-h-11 border border-line bg-white px-3 text-sm outline-none focus:border-gold"
                   >
                     {Object.entries(orderStatusLabels).map(([key, value]) => (
-                      <option key={key} value={key}>
-                        {value.label}
-                      </option>
+                      <option key={key} value={key}>{value.label}</option>
                     ))}
                   </select>
-                  {saving === order.id && (
-                    <LoaderCircle className="animate-spin text-gold" size={18} />
-                  )}
+                  {saving === order.id && <LoaderCircle className="animate-spin text-gold" size={18} />}
                   <a
                     href={customerWhatsApp(
                       order.phone,
@@ -268,9 +237,7 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
               <div className="mt-4 grid gap-4 border-t border-line pt-4 text-xs md:grid-cols-[1fr_1.3fr_auto]">
                 <div className="leading-6">
                   <p className="font-semibold">{order.customerName}</p>
-                  <p dir="ltr" className="text-right text-ink/60">
-                    {order.phone}
-                  </p>
+                  <p dir="ltr" className="text-right text-ink/60">{order.phone}</p>
                   <p className="text-ink/60">{order.email}</p>
                 </div>
                 <div className="leading-6 text-ink/60">
@@ -281,8 +248,7 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
                   <ul className="mt-2 space-y-0.5">
                     {order.items.map((item) => (
                       <li key={item.id} dir="auto">
-                        - {item.productName} — {item.size} × {item.quantity} ={" "}
-                        {formatPrice(item.price * item.quantity)}
+                        - {item.productName} — {item.size} × {item.quantity} = {formatPrice(item.price * item.quantity)}
                       </li>
                     ))}
                   </ul>
@@ -290,18 +256,13 @@ function OrdersPanel({ orders }: { orders: AdminOrder[] }) {
                 <div className="text-left">
                   <p className="text-ink/45">الإجمالي</p>
                   <p className="text-lg font-bold text-forest">{formatPrice(order.total)}</p>
-                  <p className="text-[10px] text-ink/40">
-                    شحن: {order.shipping ? formatPrice(order.shipping) : "مجاني"}
-                  </p>
+                  <p className="text-[10px] text-ink/40">شحن: {order.shipping ? formatPrice(order.shipping) : "مجاني"}</p>
                 </div>
               </div>
             </article>
           );
         })}
-
-        {!visible.length && (
-          <p className="py-10 text-center text-sm text-ink/45">لا توجد طلبات بهذه الحالة.</p>
-        )}
+        {!visible.length && <p className="py-10 text-center text-sm text-ink/45">لا توجد طلبات بهذه الحالة.</p>}
       </div>
     </div>
   );
@@ -327,7 +288,6 @@ const emptyForm = {
   active: true,
   collections: [] as string[],
 };
-
 type FormState = typeof emptyForm;
 
 function ProductsPanel() {
@@ -357,16 +317,10 @@ function ProductsPanel() {
   }
 
   const load = useCallback(() => {
-    return fetch(
-      `/api/admin/products?q=${encodeURIComponent(search)}&page=${page}&status=${statusFilter}`
-    )
+    return fetch(`/api/admin/products?q=${encodeURIComponent(search)}&page=${page}&status=${statusFilter}`)
       .then((r) => r.json())
       .then((data) => {
-        setResult({
-          products: data.products ?? [],
-          total: data.total ?? 0,
-          pages: data.pages ?? 1,
-        });
+        setResult({ products: data.products ?? [], total: data.total ?? 0, pages: data.pages ?? 1 });
         setLoading(false);
       });
   }, [search, page, statusFilter]);
@@ -376,13 +330,8 @@ function ProductsPanel() {
   }, [load]);
 
   const visibleProducts = result.products.filter((product) =>
-    statusFilter === "all"
-      ? true
-      : statusFilter === "active"
-        ? product.active
-        : !product.active
+    statusFilter === "all" ? true : statusFilter === "active" ? product.active : !product.active
   );
-
   const activeCount = result.products.filter((p) => p.active).length;
   const hiddenCount = result.products.filter((p) => !p.active).length;
 
@@ -425,9 +374,7 @@ function ProductsPanel() {
     if (response.ok) {
       setResult((current) => ({
         ...current,
-        products: current.products.map((p) =>
-          p.id === product.id ? { ...p, active: !product.active } : p
-        ),
+        products: current.products.map((p) => (p.id === product.id ? { ...p, active: !product.active } : p)),
       }));
     } else {
       window.alert("تعذر تغيير حالة المنتج، جرّب تاني");
@@ -471,11 +418,7 @@ function ProductsPanel() {
         className="grid size-11 place-items-center border border-line bg-paper text-red-700 shadow-sm hover:border-red-700 hover:bg-red-700 hover:text-white"
         aria-label="حذف"
       >
-        {deleting === product.id ? (
-          <LoaderCircle className="animate-spin" size={19} />
-        ) : (
-          <Trash2 size={19} />
-        )}
+        {deleting === product.id ? <LoaderCircle className="animate-spin" size={19} /> : <Trash2 size={19} />}
       </button>
     </div>
   );
@@ -514,11 +457,7 @@ function ProductsPanel() {
             placeholder="ابحث بالاسم أو الماركة ثم Enter…"
           />
         </form>
-
-        <p className="text-sm text-ink/50">
-          {loading ? "جارٍ التحميل…" : `${result.total} منتج`}
-        </p>
-
+        <p className="text-sm text-ink/50">{loading ? "جارٍ التحميل…" : `${result.total} منتج`}</p>
         <div className="flex items-center gap-2">
           <div className="flex border border-line bg-paper">
             <button
@@ -579,10 +518,7 @@ function ProductsPanel() {
       {view === "grid" ? (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
           {visibleProducts.map((product) => (
-            <article
-              key={product.id}
-              className={cn("border bg-paper", product.active ? "border-line" : "border-red-300")}
-            >
+            <article key={product.id} className={cn("border bg-paper", product.active ? "border-line" : "border-red-300")}>
               <div className="relative aspect-square border-b border-line bg-white">
                 <Image
                   src={product.image}
@@ -598,26 +534,16 @@ function ProductsPanel() {
                   </span>
                 )}
               </div>
-
               <div className="space-y-2 p-4">
                 <div>
-                  <Link
-                    href={`/product/${product.slug}`}
-                    target="_blank"
-                    className="font-semibold hover:text-gold"
-                    dir="ltr"
-                  >
+                  <Link href={`/product/${product.slug}`} target="_blank" className="font-semibold hover:text-gold" dir="ltr">
                     {product.name}
                   </Link>
                   <p className="font-brand mt-0.5 text-[10px] text-gold">{product.brand}</p>
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-forest">{formatPrice(product.price)}</span>
-                  {product.compareAt ? (
-                    <span className="text-ink/45 line-through">
-                      {formatPrice(product.compareAt)}
-                    </span>
-                  ) : null}
+                  {product.compareAt ? <span className="text-ink/45 line-through">{formatPrice(product.compareAt)}</span> : null}
                 </div>
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-ink/50">المخزون</span>
@@ -638,7 +564,6 @@ function ProductsPanel() {
               </div>
             </article>
           ))}
-
           {!loading && !visibleProducts.length && (
             <p className="col-span-full border border-dashed border-line bg-paper p-12 text-center text-sm text-ink/50">
               {statusFilter === "hidden"
@@ -664,10 +589,7 @@ function ProductsPanel() {
             </thead>
             <tbody className="divide-y divide-line">
               {visibleProducts.map((product) => (
-                <tr
-                  key={product.id}
-                  className={cn("hover:bg-ivory/50", !product.active && "bg-red-50/60")}
-                >
+                <tr key={product.id} className={cn("hover:bg-ivory/50", !product.active && "bg-red-50/60")}>
                   <td className="p-3">
                     <div className="flex items-center gap-3">
                       <span className="relative size-14 shrink-0 border border-line bg-white">
@@ -676,10 +598,7 @@ function ProductsPanel() {
                           alt=""
                           fill
                           sizes="56px"
-                          className={cn(
-                            "object-contain p-0.5",
-                            !product.active && "opacity-40 grayscale"
-                          )}
+                          className={cn("object-contain p-0.5", !product.active && "opacity-40 grayscale")}
                         />
                         {!product.active && (
                           <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-red-600 text-white">
@@ -688,12 +607,7 @@ function ProductsPanel() {
                         )}
                       </span>
                       <div>
-                        <Link
-                          href={`/product/${product.slug}`}
-                          target="_blank"
-                          className="font-semibold hover:text-gold"
-                          dir="ltr"
-                        >
+                        <Link href={`/product/${product.slug}`} target="_blank" className="font-semibold hover:text-gold" dir="ltr">
                           {product.name}
                         </Link>
                         <p className="font-brand mt-0.5 text-[10px] text-gold">{product.brand}</p>
@@ -701,9 +615,7 @@ function ProductsPanel() {
                     </div>
                   </td>
                   <td className="p-3 font-semibold">{formatPrice(product.price)}</td>
-                  <td className="p-3 text-ink/50">
-                    {product.compareAt ? formatPrice(product.compareAt) : "—"}
-                  </td>
+                  <td className="p-3 text-ink/50">{product.compareAt ? formatPrice(product.compareAt) : "—"}</td>
                   <td className="p-3">
                     <span
                       className={cn(
@@ -728,9 +640,7 @@ function ProductsPanel() {
           </table>
           {!loading && !visibleProducts.length && (
             <p className="p-12 text-center text-sm text-ink/50">
-              {statusFilter === "hidden"
-                ? "لا توجد منتجات مخفية في الصفحة دي."
-                : "لا توجد منتجات."}
+              {statusFilter === "hidden" ? "لا توجد منتجات مخفية في الصفحة دي." : "لا توجد منتجات."}
             </p>
           )}
         </div>
@@ -835,21 +745,18 @@ function ProductModal({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (!form.image) {
+      setError("اختار صورة رئيسية للمنتج");
+      return;
+    }
     setSaving(true);
     setError("");
-    const payload = {
-      ...form,
-      compareAt: form.compareAt || null,
-      description: form.description || undefined,
-    };
-    const response = await fetch(
-      product ? `/api/admin/products/${product.id}` : "/api/admin/products",
-      {
-        method: product ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      }
-    );
+    const payload = { ...form, compareAt: form.compareAt || null, description: form.description || undefined };
+    const response = await fetch(product ? `/api/admin/products/${product.id}` : "/api/admin/products", {
+      method: product ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
     const data = await response.json().catch(() => ({}));
     setSaving(false);
     if (!response.ok) {
@@ -860,56 +767,26 @@ function ProductModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[90] overflow-y-auto bg-ink/60 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-    >
-      <form
-        onSubmit={submit}
-        className="scale-in relative mx-auto my-8 w-full max-w-2xl bg-paper shadow-2xl"
-      >
+    <div className="fixed inset-0 z-[90] overflow-y-auto bg-ink/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+      <form onSubmit={submit} className="scale-in relative mx-auto my-8 w-full max-w-2xl bg-paper shadow-2xl">
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
-          <h2 className="font-display text-2xl font-semibold">
-            {product ? "تعديل المنتج" : "إضافة منتج جديد"}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="grid size-11 place-items-center rounded-full hover:bg-ivory"
-            aria-label="إغلاق"
-          >
+          <h2 className="font-display text-2xl font-semibold">{product ? "تعديل المنتج" : "إضافة منتج جديد"}</h2>
+          <button type="button" onClick={onClose} className="grid size-11 place-items-center rounded-full hover:bg-ivory" aria-label="إغلاق">
             <X size={22} />
           </button>
         </div>
 
         <div className="grid gap-4 p-6 sm:grid-cols-2">
           <Field label="اسم العطر *">
-            <input
-              required
-              value={form.name}
-              onChange={(e) => set("name", e.target.value)}
-              className="field"
-              placeholder="KHAMRAH"
-              dir="auto"
-            />
+            <input required value={form.name} onChange={(e) => set("name", e.target.value)} className="field" placeholder="KHAMRAH" dir="auto" />
           </Field>
 
           <Field label="الماركة *">
-            <select
-              required
-              value={form.brand}
-              onChange={(e) => set("brand", e.target.value)}
-              className="field"
-            >
+            <select required value={form.brand} onChange={(e) => set("brand", e.target.value)} className="field">
               <option value="">اختر الماركة…</option>
-              {form.brand && !brands.some((b) => b.name === form.brand) && (
-                <option value={form.brand}>{form.brand}</option>
-              )}
+              {form.brand && !brands.some((b) => b.name === form.brand) && <option value={form.brand}>{form.brand}</option>}
               {brands.map((b) => (
-                <option key={b.name} value={b.name}>
-                  {b.name}
-                </option>
+                <option key={b.name} value={b.name}>{b.name}</option>
               ))}
             </select>
           </Field>
@@ -925,9 +802,7 @@ function ProductModal({
                       onChange={(e) =>
                         set(
                           "collections",
-                          e.target.checked
-                            ? [...form.collections, c.handle]
-                            : form.collections.filter((h) => h !== c.handle)
+                          e.target.checked ? [...form.collections, c.handle] : form.collections.filter((h) => h !== c.handle)
                         )
                       }
                       className="size-4 accent-[#b8754d]"
@@ -935,131 +810,53 @@ function ProductModal({
                     {c.title}
                   </label>
                 ))}
-                {!collections.length && (
-                  <span className="text-xs text-ink/45">جارٍ تحميل الصفحات…</span>
-                )}
+                {!collections.length && <span className="text-xs text-ink/45">جارٍ تحميل الصفحات…</span>}
               </div>
             </Field>
           </div>
 
           <Field label="السعر (ج.م) *">
-            <input
-              required
-              type="number"
-              min={1}
-              value={form.price}
-              onChange={(e) => set("price", e.target.value)}
-              className="field"
-            />
+            <input required type="number" min={1} value={form.price} onChange={(e) => set("price", e.target.value)} className="field" />
           </Field>
-
           <Field label="السعر قبل الخصم">
-            <input
-              type="number"
-              min={1}
-              value={form.compareAt}
-              onChange={(e) => set("compareAt", e.target.value)}
-              className="field"
-              placeholder="اختياري"
-            />
+            <input type="number" min={1} value={form.compareAt} onChange={(e) => set("compareAt", e.target.value)} className="field" placeholder="اختياري" />
           </Field>
-
           <Field label="المخزون *">
-            <input
-              required
-              type="number"
-              min={0}
-              value={form.stock}
-              onChange={(e) => set("stock", e.target.value)}
-              className="field"
-            />
+            <input required type="number" min={0} value={form.stock} onChange={(e) => set("stock", e.target.value)} className="field" />
           </Field>
-
           <Field label="الحجم">
-            <input
-              value={form.size}
-              onChange={(e) => set("size", e.target.value)}
-              className="field"
-              placeholder="100 مل"
-            />
+            <input value={form.size} onChange={(e) => set("size", e.target.value)} className="field" placeholder="100 مل" />
           </Field>
-
           <Field label="النوع">
-            <select
-              value={form.gender}
-              onChange={(e) => set("gender", e.target.value)}
-              className="field"
-            >
+            <select value={form.gender} onChange={(e) => set("gender", e.target.value)} className="field">
               {Object.entries(genderLabels).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
+                <option key={key} value={key}>{label}</option>
               ))}
             </select>
           </Field>
-
           <Field label="عائلة العطر">
-            <select
-              value={form.category}
-              onChange={(e) => set("category", e.target.value)}
-              className="field"
-            >
+            <select value={form.category} onChange={(e) => set("category", e.target.value)} className="field">
               {Object.entries(categoryLabels).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
+                <option key={key} value={key}>{label}</option>
               ))}
             </select>
           </Field>
 
           <div className="sm:col-span-2">
-            <Field label="رابط الصورة الرئيسية * (https://… أو /images/…)">
-              <input
-                required
-                value={form.image}
-                onChange={(e) => set("image", e.target.value)}
-                className="field text-left"
-                dir="ltr"
-                placeholder="https://…/perfume.jpg"
-              />
-            </Field>
+            <ImageField label="الصورة الرئيسية *" value={form.image} onChange={(v) => set("image", v)} />
           </div>
-
           <div className="sm:col-span-2">
-            <Field label="رابط صورة ثانية (اختياري)">
-              <input
-                value={form.secondaryImage}
-                onChange={(e) => set("secondaryImage", e.target.value)}
-                className="field text-left"
-                dir="ltr"
-              />
-            </Field>
+            <ImageField label="صورة ثانية (اختيارية)" value={form.secondaryImage} onChange={(v) => set("secondaryImage", v)} />
           </div>
-
-          {form.image && /^(https:\/\/|\/)/.test(form.image) && (
-            <div className="relative size-24 border border-line bg-white sm:col-span-2">
-              <Image src={form.image} alt="معاينة" fill sizes="96px" className="object-contain p-1" />
-            </div>
-          )}
 
           <div className="sm:col-span-2">
             <Field label="النوتات العطرية (افصل بفاصلة)">
-              <input
-                value={form.notes}
-                onChange={(e) => set("notes", e.target.value)}
-                className="field"
-                placeholder="عود، زعفران، ورد، عنبر"
-              />
+              <input value={form.notes} onChange={(e) => set("notes", e.target.value)} className="field" placeholder="عود، زعفران، ورد، عنبر" />
             </Field>
           </div>
-
           <div className="sm:col-span-2">
             <Field label="الوصف (يُكتب تلقائيًا إذا تُرك فارغًا)">
-              <textarea
-                value={form.description}
-                onChange={(e) => set("description", e.target.value)}
-                className="field min-h-24"
-              />
+              <textarea value={form.description} onChange={(e) => set("description", e.target.value)} className="field min-h-24" />
             </Field>
           </div>
 
@@ -1101,6 +898,58 @@ function ProductModal({
           </button>
         </div>
       </form>
+    </div>
+  );
+}
+
+function ImageField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="block text-xs font-medium">
+      {label}
+      <div className="mt-1.5 grid gap-2">
+        {value ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={value} alt="معاينة" className="h-40 w-full border border-line bg-white object-contain p-2" />
+        ) : (
+          <div className="grid h-40 place-items-center border border-dashed border-line bg-ivory text-ink/40">بدون صورة</div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <label className="btn-primary min-h-11 cursor-pointer px-5 text-sm">
+            <ImagePlus size={17} /> اختيار صورة من الجهاز
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (file) onChange(await fileToDataUrl(file));
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {value && (
+            <button type="button" onClick={() => onChange("")} className="btn-outline min-h-11 px-5 text-sm">
+              حذف الصورة
+            </button>
+          )}
+        </div>
+        <input
+          type="text"
+          value={value.startsWith("data:") ? "" : value}
+          onChange={(e) => onChange(e.target.value)}
+          className="field text-left"
+          dir="ltr"
+          placeholder="أو الصق رابط صورة (اختياري)"
+        />
+      </div>
     </div>
   );
 }
